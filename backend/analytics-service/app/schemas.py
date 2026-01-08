@@ -64,7 +64,7 @@ class HourlySales(BaseModel):
 class HourlySalesResponse(BaseModel):
     """Response with hourly sales data."""
     data: list[HourlySales]
-    date: Optional[date] = None
+    target_date: Optional[date] = None
 
 
 # ============================================
