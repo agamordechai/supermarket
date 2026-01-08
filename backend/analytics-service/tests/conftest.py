@@ -209,3 +209,114 @@ def sample_data(db_session):
         "purchases": purchases,
     }
 
+
+@pytest.fixture
+def sample_supermarket(db_session):
+    """Create a sample supermarket for testing."""
+    supermarket = Supermarket(
+        supermarket_id="SMKT001",
+        name="Test Supermarket",
+        location="Test Location"
+    )
+    db_session.add(supermarket)
+    db_session.commit()
+    db_session.refresh(supermarket)
+    return supermarket
+
+
+@pytest.fixture
+def sample_products(db_session):
+    """Create sample products for testing."""
+    products = [
+        Product(product_name="milk", unit_price=Decimal("1.50")),
+        Product(product_name="bread", unit_price=Decimal("2.00")),
+        Product(product_name="eggs", unit_price=Decimal("3.00")),
+    ]
+    for product in products:
+        db_session.add(product)
+    db_session.commit()
+    for product in products:
+        db_session.refresh(product)
+    return products
+
+
+@pytest.fixture
+def sample_customer(db_session):
+    """Create a sample customer for testing."""
+    customer = Customer(
+        user_id=uuid_module.uuid4(),
+        first_name="John",
+        last_name="Doe",
+        email="john.doe@example.com"
+    )
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+    return customer
+
+
+@pytest.fixture
+def sample_data_with_categories(db_session):
+    """Create sample data with product categories for testing."""
+    now = datetime.now(timezone.utc)
+
+    # Create supermarket
+    supermarket = Supermarket(
+        supermarket_id="SMKT001",
+        name="Test Supermarket",
+        location="Test Location"
+    )
+    db_session.add(supermarket)
+    db_session.flush()
+
+    # Create products with categories
+    products = [
+        Product(product_name="milk", unit_price=Decimal("1.50"), category="dairy"),
+        Product(product_name="cheese", unit_price=Decimal("5.00"), category="dairy"),
+        Product(product_name="bread", unit_price=Decimal("2.00"), category="bakery"),
+        Product(product_name="croissant", unit_price=Decimal("3.00"), category="bakery"),
+        Product(product_name="apple", unit_price=Decimal("0.50"), category="produce"),
+    ]
+    for p in products:
+        db_session.add(p)
+    db_session.flush()
+
+    # Create customer
+    customer = Customer(
+        user_id=uuid_module.uuid4(),
+        first_name="Test",
+        last_name="Customer"
+    )
+    db_session.add(customer)
+    db_session.flush()
+
+    # Create purchases with items from different categories
+    purchase = Purchase(
+        supermarket_id=supermarket.id,
+        customer_id=customer.id,
+        timestamp=now,
+        total_amount=Decimal("12.00")
+    )
+    db_session.add(purchase)
+    db_session.flush()
+
+    # Add items from each category
+    for product in products:
+        item = PurchaseItem(
+            purchase_id=purchase.id,
+            product_id=product.id,
+            quantity=1,
+            unit_price=product.unit_price,
+            subtotal=product.unit_price
+        )
+        db_session.add(item)
+
+    db_session.commit()
+
+    return {
+        "supermarket": supermarket,
+        "products": products,
+        "customer": customer,
+        "purchase": purchase,
+    }
+
