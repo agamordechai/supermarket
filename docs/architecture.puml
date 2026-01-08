@@ -1,0 +1,137 @@
+@startuml Supermarket System Architecture
+!theme plain
+title Supermarket System Architecture
+
+skinparam componentStyle rectangle
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontSize 12
+
+' Define colors
+skinparam component {
+    BackgroundColor<<frontend>> #61DAFB
+    BackgroundColor<<backend>> #3776AB
+    BackgroundColor<<database>> #336791
+    BackgroundColor<<network>> #F5F5F5
+}
+
+package "Frontend (Port 3000)" <<frontend>> {
+    [React App\n(Vite + Nginx)] as react
+
+    package "Components" {
+        [Analytics Dashboard] as analytics_ui
+        [Cash Register UI] as cashregister_ui
+    }
+
+    package "Services" {
+        [API Service Layer] as api_layer
+    }
+
+    react --> analytics_ui
+    react --> cashregister_ui
+    analytics_ui --> api_layer
+    cashregister_ui --> api_layer
+}
+
+package "Backend Services" <<backend>> {
+    package "Cash Register Service (Port 8001)" {
+        [FastAPI Application] as cash_api
+
+        package "API Routes" {
+            [Customers API] as customers_route
+            [Products API] as products_route
+            [Purchases API] as purchases_route
+            [Supermarkets API] as supermarkets_route
+        }
+
+        package "Business Logic" {
+            [Customer Service] as customer_svc
+            [Product Service] as product_svc
+            [Purchase Service] as purchase_svc
+            [Supermarket Service] as supermarket_svc
+        }
+
+        cash_api --> customers_route
+        cash_api --> products_route
+        cash_api --> purchases_route
+        cash_api --> supermarkets_route
+
+        customers_route --> customer_svc
+        products_route --> product_svc
+        purchases_route --> purchase_svc
+        supermarkets_route --> supermarket_svc
+    }
+
+    package "Analytics Service (Port 8002)" {
+        [FastAPI Application] as analytics_api
+
+        package "Analytics API" {
+            [Analytics Routes] as analytics_route
+        }
+
+        package "Analytics Logic" {
+            [Analytics Service] as analytics_svc
+        }
+
+        analytics_api --> analytics_route
+        analytics_route --> analytics_svc
+    }
+
+    package "Shared Components" {
+        [Database Connection] as db_conn
+        [Configuration] as config
+        [SQLAlchemy Models] as models
+    }
+
+    customer_svc --> db_conn
+    product_svc --> db_conn
+    purchase_svc --> db_conn
+    supermarket_svc --> db_conn
+    analytics_svc --> db_conn
+
+    db_conn --> config
+    db_conn --> models
+}
+
+package "Database Layer" <<database>> {
+    database "PostgreSQL 15\n(Port 5432)" as postgres {
+        [supermarket_db] as db
+    }
+
+    folder "Init Scripts" {
+        [01_schema.sql] as schema
+        [02_seed_data.sql] as seed
+    }
+
+    schema --> db : creates tables
+    seed --> db : populates data
+}
+
+package "Data Files" {
+    file "customers_sample.csv" as customers_csv
+    file "products_extended.csv" as products_csv
+    file "purchases.csv" as purchases_csv
+    file "supermarkets.csv" as supermarkets_csv
+}
+
+' External connections
+api_layer ..> cash_api : HTTP REST\n(localhost:8001)
+api_layer ..> analytics_api : HTTP REST\n(localhost:8002)
+
+db_conn --> postgres : SQLAlchemy\nConnection Pool
+
+customers_csv --> seed
+products_csv --> seed
+purchases_csv --> seed
+supermarkets_csv --> seed
+
+' Network
+note right of postgres
+    Docker Network:
+    supermarket-network (bridge)
+
+    Volume:
+    postgres_data
+end note
+
+@enduml
+

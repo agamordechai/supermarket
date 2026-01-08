@@ -1,0 +1,85 @@
+@startuml Supermarket System Overview
+!theme plain
+title Supermarket System - High Level Overview
+
+skinparam componentStyle rectangle
+skinparam backgroundColor white
+skinparam roundCorner 10
+
+' Colors
+skinparam component {
+    BackgroundColor #E8F4FD
+    BorderColor #1976D2
+}
+
+skinparam database {
+    BackgroundColor #E8F5E9
+    BorderColor #388E3C
+}
+
+skinparam rectangle {
+    BackgroundColor #FFF3E0
+    BorderColor #F57C00
+}
+
+actor "User" as user
+
+rectangle "Frontend Container\n(Port 3000)" {
+    component "React App" as react <<Vite>>
+    component "Nginx" as nginx <<Web Server>>
+
+    react -down-> nginx
+}
+
+rectangle "Backend Containers" {
+    component "Cash Register Service\n(Port 8001)" as cash <<FastAPI>> {
+    }
+
+    component "Analytics Service\n(Port 8002)" as analytics <<FastAPI>> {
+    }
+}
+
+rectangle "Shared Library" {
+    component "Database\nConnection" as shared_db
+    component "SQLAlchemy\nModels" as shared_models
+    component "Config" as shared_config
+}
+
+database "PostgreSQL 15\n(Port 5432)" as db {
+    storage "supermarket_db" as sdb
+}
+
+folder "Data Volume" as data {
+    file "CSV Files" as csv
+}
+
+' Connections
+user --> nginx : HTTP\n(localhost:3000)
+nginx --> cash : REST API
+nginx --> analytics : REST API
+
+cash --> shared_db
+analytics --> shared_db
+shared_db --> shared_models
+shared_db --> shared_config
+shared_db --> db : SQL Queries
+
+csv --> db : Seed Data
+
+note bottom of cash
+    Manages:
+    • Customers
+    • Products
+    • Purchases
+    • Supermarkets
+end note
+
+note bottom of analytics
+    Provides:
+    • Sales Analytics
+    • Reports
+    • Statistics
+end note
+
+@enduml
+
