@@ -19,7 +19,7 @@ COPY analytics-service/pyproject.toml .
 COPY analytics-service/app/ ./app/
 
 # Install dependencies from pyproject.toml
-RUN uv pip install --system fastapi uvicorn[standard] sqlalchemy psycopg2-binary pydantic pydantic-settings python-dotenv
+RUN uv pip install --system -e .
 
 # Set Python path to include shared module
 ENV PYTHONPATH=/app
