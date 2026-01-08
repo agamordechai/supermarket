@@ -1,22 +1,25 @@
 """
 Purchases API Router
 """
-from datetime import datetime, timezone
-from decimal import Decimal
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 from typing import Optional
 
-from app.models import get_db, Purchase, PurchaseItem, Product, Customer, Supermarket
+from app.models import get_db
 from app.schemas import (
     PurchaseCreate,
     PurchaseResponse,
-    PurchaseSummary,
     PurchaseListResponse,
-    PurchaseItemResponse,
 )
+from app.services import PurchaseService
 
 router = APIRouter(prefix="/purchases", tags=["purchases"])
+
+
+def get_purchase_service(db: Session = Depends(get_db)) -> PurchaseService:
+    """Dependency to get purchase service instance."""
+    return PurchaseService(db)
 
 
 @router.get("", response_model=PurchaseListResponse)
@@ -27,25 +30,17 @@ def list_purchases(
     customer_id: Optional[int] = Query(None, description="Filter by customer"),
     start_date: Optional[datetime] = Query(None, description="Filter from date"),
     end_date: Optional[datetime] = Query(None, description="Filter to date"),
-    db: Session = Depends(get_db),
+    service: PurchaseService = Depends(get_purchase_service),
 ):
     """List all purchases with pagination and optional filtering."""
-    query = db.query(Purchase)
-
-    if supermarket_id:
-        query = query.filter(Purchase.supermarket_id == supermarket_id)
-
-    if customer_id:
-        query = query.filter(Purchase.customer_id == customer_id)
-
-    if start_date:
-        query = query.filter(Purchase.timestamp >= start_date)
-
-    if end_date:
-        query = query.filter(Purchase.timestamp <= end_date)
-
-    total = query.count()
-    purchases = query.order_by(Purchase.timestamp.desc()).offset(skip).limit(limit).all()
+    purchases, total = service.list_purchases(
+        skip=skip,
+        limit=limit,
+        supermarket_id=supermarket_id,
+        customer_id=customer_id,
+        start_date=start_date,
+        end_date=end_date,
+    )
 
     return PurchaseListResponse(
         total=total,
@@ -58,44 +53,20 @@ def list_purchases(
 @router.get("/{purchase_id}", response_model=PurchaseResponse)
 def get_purchase(
     purchase_id: int,
-    db: Session = Depends(get_db),
+    service: PurchaseService = Depends(get_purchase_service),
 ):
     """Get a purchase by ID with all items."""
-    purchase = db.query(Purchase).options(
-        joinedload(Purchase.items).joinedload(PurchaseItem.product)
-    ).filter(Purchase.id == purchase_id).first()
-
+    purchase = service.get_purchase_with_items(purchase_id)
     if not purchase:
         raise HTTPException(status_code=404, detail="Purchase not found")
 
-    # Build response with product names
-    items = []
-    for item in purchase.items:
-        items.append(PurchaseItemResponse(
-            id=item.id,
-            purchase_id=item.purchase_id,
-            product_id=item.product_id,
-            quantity=item.quantity,
-            unit_price=item.unit_price,
-            subtotal=item.subtotal,
-            product_name=item.product.product_name if item.product else None,
-        ))
-
-    return PurchaseResponse(
-        id=purchase.id,
-        supermarket_id=purchase.supermarket_id,
-        customer_id=purchase.customer_id,
-        timestamp=purchase.timestamp,
-        total_amount=purchase.total_amount,
-        created_at=purchase.created_at,
-        items=items,
-    )
+    return service.build_purchase_response(purchase)
 
 
 @router.post("", response_model=PurchaseResponse, status_code=201)
 def create_purchase(
     purchase_in: PurchaseCreate,
-    db: Session = Depends(get_db),
+    service: PurchaseService = Depends(get_purchase_service),
 ):
     """
     Create a new purchase transaction.
@@ -106,117 +77,23 @@ def create_purchase(
     - Calculates prices and totals
     - Creates the purchase and all items
     """
-    # Validate supermarket exists
-    supermarket = db.query(Supermarket).filter(
-        Supermarket.id == purchase_in.supermarket_id
-    ).first()
-    if not supermarket:
-        raise HTTPException(status_code=404, detail="Supermarket not found")
-
-    # Validate customer exists
-    customer = db.query(Customer).filter(
-        Customer.id == purchase_in.customer_id
-    ).first()
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
-
-    # Validate items are provided
-    if not purchase_in.items:
-        raise HTTPException(status_code=400, detail="At least one item is required")
-
-    # Fetch all products and validate
-    product_ids = [item.product_id for item in purchase_in.items]
-    products = db.query(Product).filter(Product.id.in_(product_ids)).all()
-    products_dict = {p.id: p for p in products}
-
-    # Check all products exist
-    missing_products = set(product_ids) - set(products_dict.keys())
-    if missing_products:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Products not found: {list(missing_products)}"
-        )
-
-    # Use provided timestamp or current time
-    timestamp = purchase_in.timestamp or datetime.now(timezone.utc)
-
-    # Calculate total and create purchase items
-    total_amount = Decimal("0.00")
-    purchase_items = []
-
-    for item_in in purchase_in.items:
-        product = products_dict[item_in.product_id]
-        unit_price = product.unit_price
-        subtotal = unit_price * item_in.quantity
-        total_amount += subtotal
-
-        purchase_items.append({
-            "product_id": item_in.product_id,
-            "quantity": item_in.quantity,
-            "unit_price": unit_price,
-            "subtotal": subtotal,
-        })
-
-    # Create purchase
-    purchase = Purchase(
-        supermarket_id=purchase_in.supermarket_id,
-        customer_id=purchase_in.customer_id,
-        timestamp=timestamp,
-        total_amount=total_amount,
-    )
-    db.add(purchase)
-    db.flush()  # Get the purchase ID
-
-    # Create purchase items
-    items_response = []
-    for item_data in purchase_items:
-        purchase_item = PurchaseItem(
-            purchase_id=purchase.id,
-            product_id=item_data["product_id"],
-            quantity=item_data["quantity"],
-            unit_price=item_data["unit_price"],
-            subtotal=item_data["subtotal"],
-        )
-        db.add(purchase_item)
-        db.flush()
-
-        product = products_dict[item_data["product_id"]]
-        items_response.append(PurchaseItemResponse(
-            id=purchase_item.id,
-            purchase_id=purchase.id,
-            product_id=item_data["product_id"],
-            quantity=item_data["quantity"],
-            unit_price=item_data["unit_price"],
-            subtotal=item_data["subtotal"],
-            product_name=product.product_name,
-        ))
-
-    db.commit()
-    db.refresh(purchase)
-
-    return PurchaseResponse(
-        id=purchase.id,
-        supermarket_id=purchase.supermarket_id,
-        customer_id=purchase.customer_id,
-        timestamp=purchase.timestamp,
-        total_amount=purchase.total_amount,
-        created_at=purchase.created_at,
-        items=items_response,
-    )
+    try:
+        return service.create_purchase(purchase_in)
+    except ValueError as e:
+        error_message = str(e)
+        if "not found" in error_message.lower():
+            raise HTTPException(status_code=404, detail=error_message)
+        raise HTTPException(status_code=400, detail=error_message)
 
 
 @router.delete("/{purchase_id}", status_code=204)
 def delete_purchase(
     purchase_id: int,
-    db: Session = Depends(get_db),
+    service: PurchaseService = Depends(get_purchase_service),
 ):
     """Delete a purchase and all its items."""
-    purchase = db.query(Purchase).filter(Purchase.id == purchase_id).first()
-    if not purchase:
+    if not service.delete_purchase(purchase_id):
         raise HTTPException(status_code=404, detail="Purchase not found")
-
-    db.delete(purchase)
-    db.commit()
     return None
 
 
@@ -225,17 +102,15 @@ def get_customer_purchase_history(
     customer_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db),
+    service: PurchaseService = Depends(get_purchase_service),
 ):
     """Get purchase history for a specific customer."""
-    # Validate customer exists
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
+    purchases, total, customer_exists = service.get_customer_purchase_history(
+        customer_id=customer_id, skip=skip, limit=limit
+    )
 
-    query = db.query(Purchase).filter(Purchase.customer_id == customer_id)
-    total = query.count()
-    purchases = query.order_by(Purchase.timestamp.desc()).offset(skip).limit(limit).all()
+    if not customer_exists:
+        raise HTTPException(status_code=404, detail="Customer not found")
 
     return PurchaseListResponse(
         total=total,
@@ -252,23 +127,19 @@ def get_supermarket_transactions(
     limit: int = Query(100, ge=1, le=1000),
     start_date: Optional[datetime] = Query(None),
     end_date: Optional[datetime] = Query(None),
-    db: Session = Depends(get_db),
+    service: PurchaseService = Depends(get_purchase_service),
 ):
     """Get all transactions for a specific supermarket."""
-    # Validate supermarket exists
-    supermarket = db.query(Supermarket).filter(Supermarket.id == supermarket_id).first()
-    if not supermarket:
+    purchases, total, supermarket_exists = service.get_supermarket_transactions(
+        supermarket_id=supermarket_id,
+        skip=skip,
+        limit=limit,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    if not supermarket_exists:
         raise HTTPException(status_code=404, detail="Supermarket not found")
-
-    query = db.query(Purchase).filter(Purchase.supermarket_id == supermarket_id)
-
-    if start_date:
-        query = query.filter(Purchase.timestamp >= start_date)
-    if end_date:
-        query = query.filter(Purchase.timestamp <= end_date)
-
-    total = query.count()
-    purchases = query.order_by(Purchase.timestamp.desc()).offset(skip).limit(limit).all()
 
     return PurchaseListResponse(
         total=total,
@@ -276,4 +147,3 @@ def get_supermarket_transactions(
         limit=limit,
         items=purchases,
     )
-
