@@ -354,19 +354,6 @@ npm install
 npm run build
 ```
 
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-│   └── src/
-│       ├── App.jsx
-│       ├── main.jsx
-│       ├── components/
-│       │   ├── CashRegister/
-│       │   └── Analytics/
-│       └── services/
-│           └── api.js
-└── README.md
-```
 
 ## Architecture
 
@@ -681,15 +668,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-## Contributors
-
-- **agamordechai** - *Initial work* - [GitHub Profile](https://github.com/agamordechai)
-
-## Support
-
-For support, please open an issue in the GitHub repository. 
-
----
-
-**Note**: This is Version 1.0 of the system.  Additional features and improvements will be added in future releases. 
