@@ -22,8 +22,28 @@ iCash is a company that manufactures cash registers for supermarkets. This proje
 # Clone and start the entire system
 git clone <repository-url>
 cd supermarket
+
+# Copy environment configuration
+cp .env.example .env
+
 docker compose up -d
 ```
+
+### Environment Configuration
+
+The project uses a `.env` file for configuration. Copy the example file before starting:
+
+```bash
+cp .env.example .env
+```
+
+The `.env` file contains:
+- **Database settings**: PostgreSQL connection parameters
+- **Service URLs**: Internal communication endpoints
+- **Development settings**: Debug mode, logging level
+- **Connection pool**: Database pool configuration
+
+> **Note**: The default values in `.env.example` work out of the box for Docker development.
 
 ### Access the Application
 

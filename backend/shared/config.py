@@ -4,7 +4,18 @@ Database configuration and settings for supermarket microservices.
 import os
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Load .env file from project root
+# Search for .env in parent directories (handles running from different locations)
+_current_dir = Path(__file__).resolve().parent
+for _parent in [_current_dir, *_current_dir.parents]:
+    _env_file = _parent / ".env"
+    if _env_file.exists():
+        load_dotenv(_env_file)
+        break
 
 
 @dataclass
