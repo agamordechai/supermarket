@@ -14,6 +14,14 @@ function CashRegister() {
   const [isNewCustomer, setIsNewCustomer] = useState(true);
   const [cart, setCart] = useState([]);
 
+  // State for new customer form
+  const [newCustomerData, setNewCustomerData] = useState({
+    first_name: '',
+    last_name: '',
+    email: '',
+    phone: '',
+  });
+
   // State for UI
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -108,8 +116,13 @@ function CashRegister() {
       let customerId;
 
       if (isNewCustomer) {
-        // Create new customer
-        const customerRes = await customerService.createNew();
+        // Create new customer with form data
+        const customerRes = await customerService.create({
+          first_name: newCustomerData.first_name || null,
+          last_name: newCustomerData.last_name || null,
+          email: newCustomerData.email || null,
+          phone: newCustomerData.phone || null,
+        });
         customerId = customerRes.data.id;
         // Refresh customers list
         const customersRes = await customerService.getAll();
@@ -141,6 +154,12 @@ function CashRegister() {
       setCart([]);
       setIsNewCustomer(true);
       setSelectedCustomer('');
+      setNewCustomerData({
+        first_name: '',
+        last_name: '',
+        email: '',
+        phone: '',
+      });
 
     } catch (err) {
       setError('Failed to complete purchase. Please try again.');
@@ -231,6 +250,38 @@ function CashRegister() {
                 Existing Customer
               </button>
             </div>
+            {isNewCustomer && (
+              <div className="new-customer-form">
+                <div className="form-row">
+                  <input
+                    type="text"
+                    placeholder="First Name"
+                    value={newCustomerData.first_name}
+                    onChange={(e) => setNewCustomerData(prev => ({ ...prev, first_name: e.target.value }))}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Last Name"
+                    value={newCustomerData.last_name}
+                    onChange={(e) => setNewCustomerData(prev => ({ ...prev, last_name: e.target.value }))}
+                  />
+                </div>
+                <div className="form-row">
+                  <input
+                    type="email"
+                    placeholder="Email (optional)"
+                    value={newCustomerData.email}
+                    onChange={(e) => setNewCustomerData(prev => ({ ...prev, email: e.target.value }))}
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Phone (optional)"
+                    value={newCustomerData.phone}
+                    onChange={(e) => setNewCustomerData(prev => ({ ...prev, phone: e.target.value }))}
+                  />
+                </div>
+              </div>
+            )}
             {!isNewCustomer && (
               <select
                 value={selectedCustomer}
@@ -241,7 +292,7 @@ function CashRegister() {
                   <option key={customer.id} value={customer.id}>
                     {customer.first_name || customer.last_name
                       ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim()
-                      : `Customer ${customer.user_id.substring(0, 8)}...`}
+                      : 'Anonymous'} (ID: {customer.user_id.substring(0, 8)}...)
                   </option>
                 ))}
               </select>
