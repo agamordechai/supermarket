@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: supermarket-db
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-supermarket_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-supermarket_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-supermarket_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - ./data:/data:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - supermarket-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-supermarket_user} -d ${POSTGRES_DB:-supermarket_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cash-register-service:
+    build:
+      context: ./backend
+      dockerfile: cash-register-service/Dockerfile
+    container_name: cash-register-service
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PYTHONPATH: /app
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - supermarket-network
+    volumes:
+      - ./data:/app/data:ro
+    restart: unless-stopped
+
+  analytics-service:
+    build:
+      context: ./backend
+      dockerfile: analytics-service/Dockerfile
+    container_name: analytics-service
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PYTHONPATH: /app
+    ports:
+      - "8002:8002"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - supermarket-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_CASH_REGISTER_SERVICE_URL: http://localhost:8001
+        VITE_ANALYTICS_SERVICE_URL: http://localhost:8002
+    container_name: supermarket-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - cash-register-service
+      - analytics-service
+    networks:
+      - supermarket-network
+    restart: unless-stopped
+
+networks:
+  supermarket-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+
