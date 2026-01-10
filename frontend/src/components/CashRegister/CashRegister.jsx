@@ -166,24 +166,25 @@ function CashRegister() {
   }, [loadData]);
 
   /**
-   * Add product to shopping cart
-   * Creates a new cart item with product details and initial quantity of 1
-   * Products already in cart are not added again
+   * Toggle product in shopping cart
+   * If product is not in cart, adds it with quantity 1
+   * If product is already in cart, removes it
    *
    * @function
-   * @param {Object} product - Product to add
+   * @param {Object} product - Product to toggle
    * @param {number} product.id - Product ID
    * @param {string} product.product_name - Product name
    * @param {number} product.unit_price - Product unit price
    * @returns {void}
    */
-  const addToCart = (product) => {
+  const toggleCartItem = (product) => {
     setCart(prevCart => {
       const existingItem = prevCart.find(item => item.product_id === product.id);
       if (existingItem) {
-        // Already in cart - don't add again (limit 1 per product)
-        return prevCart;
+        // Already in cart - remove it
+        return prevCart.filter(item => item.product_id !== product.id);
       }
+      // Not in cart - add it
       return [...prevCart, {
         product_id: product.id,
         product_name: product.product_name,
@@ -338,7 +339,7 @@ function CashRegister() {
               <div
                 key={product.id}
                 className={`product-card ${cart.some(item => item.product_id === product.id) ? 'in-cart' : ''}`}
-                onClick={() => addToCart(product)}
+                onClick={() => toggleCartItem(product)}
               >
                 <div className="product-name">{product.product_name}</div>
                 <div className="product-price">${parseFloat(product.unit_price).toFixed(2)}</div>
