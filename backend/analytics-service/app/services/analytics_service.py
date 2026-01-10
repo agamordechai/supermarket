@@ -1,6 +1,7 @@
 """
 Analytics Service - Business Logic Layer
 """
+import logging
 from datetime import datetime, date, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
@@ -28,6 +29,9 @@ from app.schemas import (
     HourlySales,
     HourlySalesResponse,
 )
+
+# Setup logger for this module
+logger = logging.getLogger("analytics-service.services.analytics")
 
 
 class AnalyticsService:
@@ -112,6 +116,7 @@ class AnalyticsService:
         >>> summary = service.get_dashboard_summary()
         >>> print(f"Today's revenue: ${summary.total_revenue_today}")
         """
+        logger.info("Generating dashboard summary")
         now = datetime.now(timezone.utc)
         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         week_start = today_start - timedelta(days=today_start.weekday())
@@ -187,6 +192,11 @@ class AnalyticsService:
         if last_week_revenue and last_week_revenue > 0:
             revenue_change_vs_last_week = ((week_revenue - last_week_revenue) / last_week_revenue) * 100
 
+        logger.info(
+            f"Dashboard summary: today_revenue={today_revenue}, "
+            f"transactions_today={today_transactions}, active_customers={active_customers}"
+        )
+
         return DashboardSummary(
             total_revenue_today=Decimal(str(today_revenue)),
             total_revenue_this_week=Decimal(str(week_revenue)),
@@ -253,6 +263,10 @@ class AnalyticsService:
         >>> summary = service.get_sales_summary(start_date=start, end_date=end)
         >>> print(f"Weekly revenue: ${summary.total_revenue}")
         """
+        logger.info(
+            f"Getting sales summary: start_date={start_date}, end_date={end_date}, "
+            f"supermarket_id={supermarket_id}"
+        )
         query = self.db.query(Purchase)
         items_query = self.db.query(PurchaseItem).join(Purchase)
 
@@ -273,6 +287,11 @@ class AnalyticsService:
         avg_transaction = Decimal("0.00")
         if total_transactions > 0:
             avg_transaction = Decimal(str(total_revenue)) / total_transactions
+
+        logger.info(
+            f"Sales summary: revenue={total_revenue}, transactions={total_transactions}, "
+            f"items={total_items}"
+        )
 
         return SalesSummary(
             total_revenue=Decimal(str(total_revenue)),
@@ -340,6 +359,10 @@ class AnalyticsService:
         >>> for daily_data in response.data:
         ...     print(f"{daily_data.date}: ${daily_data.revenue}")
         """
+        logger.info(
+            f"Getting daily sales: start_date={start_date}, end_date={end_date}, "
+            f"supermarket_id={supermarket_id}"
+        )
         query = self.db.query(
             func.date(Purchase.timestamp).label("date"),
             func.sum(Purchase.total_amount).label("revenue"),
@@ -380,6 +403,7 @@ class AnalyticsService:
             for r in results
         ]
 
+        logger.info(f"Daily sales: retrieved {len(data)} days of data")
         return DailySalesResponse(data=data, total_days=len(data))
 
     def get_hourly_sales(

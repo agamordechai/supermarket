@@ -41,6 +41,7 @@ services:
       - supermarket-network
     volumes:
       - ./data:/app/data:ro
+      - ./backend/cash-register-service/logs:/app/cash-register-service/logs
     restart: unless-stopped
 
   analytics-service:
@@ -60,6 +61,8 @@ services:
         condition: service_healthy
     networks:
       - supermarket-network
+    volumes:
+      - ./backend/analytics-service/logs:/app/analytics-service/logs
     restart: unless-stopped
 
   frontend-cash-register:

@@ -1,6 +1,7 @@
 """
 Database connection utilities and session management.
 """
+import logging
 from contextlib import contextmanager
 from typing import Generator, Optional
 
@@ -9,6 +10,9 @@ from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import QueuePool
 
 from .config import get_database_url, get_database_settings
+
+# Setup logger for this module
+logger = logging.getLogger("shared.connection")
 
 
 def create_db_engine(database_url: str = None, echo: bool = None):
@@ -29,6 +33,8 @@ def create_db_engine(database_url: str = None, echo: bool = None):
 
     if echo is None:
         echo = settings.echo_sql
+
+    logger.info(f"Creating database engine: host={settings.postgres_host}, db={settings.postgres_db}")
 
     return create_engine(
         database_url,
@@ -120,12 +126,16 @@ def get_db_session() -> Generator[Session, None, None]:
 
 def init_db():
     """Initialize database tables."""
+    logger.info("Initializing database tables")
     from .models import Base
     Base.metadata.create_all(bind=get_engine())
+    logger.info("Database tables initialized successfully")
 
 
 def drop_db():
     """Drop all database tables."""
+    logger.warning("Dropping all database tables")
     from .models import Base
     Base.metadata.drop_all(bind=get_engine())
+    logger.info("Database tables dropped")
 

@@ -35,6 +35,13 @@ from .models import (
     PurchaseItem,
 )
 
+from .logging_config import (
+    setup_logging,
+    get_logger,
+    RequestLogger,
+    ServiceFormatter,
+)
+
 # Legacy exports
 DATABASE_URL = get_database_url()
 engine = get_engine()
@@ -64,6 +71,11 @@ __all__ = [
     "Customer",
     "Purchase",
     "PurchaseItem",
+    # Logging
+    "setup_logging",
+    "get_logger",
+    "RequestLogger",
+    "ServiceFormatter",
 ]
 
 

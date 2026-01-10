@@ -9,6 +9,8 @@ __pycache__/
 *$py.class
 *.so
 .Python
+*.egg-info/
+dist/
 build/
 develop-eggs/
 dist/
@@ -26,6 +28,7 @@ wheels/
 *.egg
 .venv/
 venv/
+env/
 ENV/
 env/
 .uv/
@@ -45,10 +48,27 @@ frontend/build/
 # IDE
 .idea/
 .vscode/
+.idea/
 *.swp
 *.swo
 *~
+
+# Logs
+*.log
+logs/
+backend/*/logs/
+
+# Environment variables
+.env
+.env.local
+
+# Database
+*.db
+*.sqlite
+
+# OS
 .DS_Store
+Thumbs.db
 
 # Docker
 .docker/

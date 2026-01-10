@@ -1,6 +1,7 @@
 """
 Customer Service - Business Logic Layer
 """
+import logging
 from typing import Optional
 from uuid import UUID
 import uuid as uuid_module
@@ -9,6 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.models import Customer
 from app.schemas import CustomerCreate, CustomerUpdate
+
+# Setup logger for this module
+logger = logging.getLogger("cash-register-service.services.customer")
 
 
 class CustomerService:
@@ -87,6 +91,7 @@ class CustomerService:
         >>> customers, total = service.list_customers(skip=0, limit=20)
         >>> customers_named_john, total = service.list_customers(search="john")
         """
+        logger.debug(f"Listing customers: skip={skip}, limit={limit}, search={search}")
         query = self.db.query(Customer)
 
         if search:
@@ -99,6 +104,7 @@ class CustomerService:
 
         total = query.count()
         customers = query.offset(skip).limit(limit).all()
+        logger.info(f"Retrieved {len(customers)} customers (total: {total})")
         return customers, total
 
     def get_customer_by_id(self, customer_id: int) -> Optional[Customer]:
@@ -256,15 +262,19 @@ class CustomerService:
         ... )
         >>> customer = service.create_customer(customer_data)
         """
+        logger.info(f"Creating customer: first_name={customer_in.first_name}, last_name={customer_in.last_name}")
+
         # Generate UUID if not provided
         user_id = customer_in.user_id or uuid_module.uuid4()
 
         # Check if UUID already exists
         if self.check_uuid_exists(user_id):
+            logger.warning(f"Customer creation failed: UUID '{user_id}' already exists")
             raise ValueError(f"Customer with UUID '{user_id}' already exists")
 
         # Check email uniqueness if provided
         if customer_in.email and self.check_email_exists(customer_in.email):
+            logger.warning(f"Customer creation failed: email '{customer_in.email}' already exists")
             raise ValueError(f"Customer with email '{customer_in.email}' already exists")
 
         customer = Customer(
@@ -277,6 +287,7 @@ class CustomerService:
         self.db.add(customer)
         self.db.commit()
         self.db.refresh(customer)
+        logger.info(f"Customer created successfully: id={customer.id}, user_id={customer.user_id}")
         return customer
 
     def create_anonymous_customer(self) -> Customer:

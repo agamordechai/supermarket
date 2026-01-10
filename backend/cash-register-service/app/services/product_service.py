@@ -1,12 +1,16 @@
 """
 Product Service - Business Logic Layer
 """
+import logging
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.models import Product
 from app.schemas import ProductCreate, ProductUpdate
+
+# Setup logger for this module
+logger = logging.getLogger("cash-register-service.services.product")
 
 
 class ProductService:
@@ -87,6 +91,7 @@ class ProductService:
         >>> dairy_products, total = service.list_products(category='Dairy')
         >>> milk_products, total = service.list_products(search='milk')
         """
+        logger.debug(f"Listing products: skip={skip}, limit={limit}, category={category}, search={search}")
         query = self.db.query(Product)
 
         if category:
@@ -97,6 +102,7 @@ class ProductService:
 
         total = query.count()
         products = query.offset(skip).limit(limit).all()
+        logger.info(f"Retrieved {len(products)} products (total: {total})")
         return products, total
 
     def get_product_by_id(self, product_id: int) -> Optional[Product]:
@@ -248,11 +254,14 @@ class ProductService:
         ... )
         >>> product = service.create_product(product_data)
         """
+        logger.info(f"Creating product: name={product_in.product_name}, price={product_in.unit_price}")
+
         # Normalize product name
         product_name = product_in.product_name.lower().strip()
 
         # Check if product already exists
         if self.check_product_name_exists(product_name):
+            logger.warning(f"Product creation failed: '{product_name}' already exists")
             raise ValueError(f"Product '{product_name}' already exists")
 
         product = Product(
@@ -264,6 +273,7 @@ class ProductService:
         self.db.add(product)
         self.db.commit()
         self.db.refresh(product)
+        logger.info(f"Product created successfully: id={product.id}, name={product.product_name}")
         return product
 
     def update_product(

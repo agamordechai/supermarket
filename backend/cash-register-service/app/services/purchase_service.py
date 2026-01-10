@@ -1,6 +1,7 @@
 """
 Purchase Service - Business Logic Layer
 """
+import logging
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
@@ -9,6 +10,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models import Purchase, PurchaseItem, Product, Customer, Supermarket
 from app.schemas import PurchaseCreate, PurchaseItemResponse, PurchaseResponse
+
+# Setup logger for this module
+logger = logging.getLogger("cash-register-service.services.purchase")
 
 
 class PurchaseService:
@@ -104,6 +108,10 @@ class PurchaseService:
         ...     end_date=datetime(2024, 1, 31)
         ... )
         """
+        logger.debug(
+            f"Listing purchases: skip={skip}, limit={limit}, "
+            f"supermarket_id={supermarket_id}, customer_id={customer_id}"
+        )
         query = self.db.query(Purchase)
 
         if supermarket_id:
@@ -120,6 +128,7 @@ class PurchaseService:
 
         total = query.count()
         purchases = query.order_by(Purchase.timestamp.desc()).offset(skip).limit(limit).all()
+        logger.info(f"Retrieved {len(purchases)} purchases (total: {total})")
         return purchases, total
 
     def get_purchase_by_id(self, purchase_id: int) -> Optional[Purchase]:
@@ -321,18 +330,26 @@ class PurchaseService:
         ... )
         >>> response = service.create_purchase(purchase_data)
         """
+        logger.info(
+            f"Creating purchase: supermarket_id={purchase_in.supermarket_id}, "
+            f"customer_id={purchase_in.customer_id}, items={len(purchase_in.items)}"
+        )
+
         # Validate supermarket exists
         supermarket = self.get_supermarket_by_id(purchase_in.supermarket_id)
         if not supermarket:
+            logger.warning(f"Purchase creation failed: supermarket {purchase_in.supermarket_id} not found")
             raise ValueError("Supermarket not found")
 
         # Validate customer exists
         customer = self.get_customer_by_id(purchase_in.customer_id)
         if not customer:
+            logger.warning(f"Purchase creation failed: customer {purchase_in.customer_id} not found")
             raise ValueError("Customer not found")
 
         # Validate items are provided
         if not purchase_in.items:
+            logger.warning("Purchase creation failed: no items provided")
             raise ValueError("At least one item is required")
 
         # Fetch all products and validate
@@ -342,6 +359,7 @@ class PurchaseService:
         # Check all products exist
         missing_products = set(product_ids) - set(products_dict.keys())
         if missing_products:
+            logger.warning(f"Purchase creation failed: products not found: {list(missing_products)}")
             raise ValueError(f"Products not found: {list(missing_products)}")
 
         # Use provided timestamp or current time
@@ -401,6 +419,11 @@ class PurchaseService:
         self.db.commit()
         self.db.refresh(purchase)
 
+        logger.info(
+            f"Purchase created successfully: id={purchase.id}, "
+            f"total_amount={purchase.total_amount}, items={len(items_response)}"
+        )
+
         return PurchaseResponse(
             id=purchase.id,
             supermarket_id=purchase.supermarket_id,
@@ -433,12 +456,15 @@ class PurchaseService:
         >>> if deleted:
         ...     print("Transaction removed")
         """
+        logger.info(f"Attempting to delete purchase: id={purchase_id}")
         purchase = self.get_purchase_by_id(purchase_id)
         if not purchase:
+            logger.warning(f"Delete failed: purchase {purchase_id} not found")
             return False
 
         self.db.delete(purchase)
         self.db.commit()
+        logger.info(f"Purchase deleted successfully: id={purchase_id}")
         return True
 
     def get_customer_purchase_history(

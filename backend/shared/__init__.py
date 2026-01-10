@@ -41,6 +41,14 @@ from .models import (
     PurchaseItem,
 )
 
+# Logging utilities
+from .logging_config import (
+    setup_logging,
+    get_logger,
+    RequestLogger,
+    ServiceFormatter,
+)
+
 __all__ = [
     # Config
     "DatabaseSettings",
@@ -62,4 +70,9 @@ __all__ = [
     "Customer",
     "Purchase",
     "PurchaseItem",
+    # Logging
+    "setup_logging",
+    "get_logger",
+    "RequestLogger",
+    "ServiceFormatter",
 ]

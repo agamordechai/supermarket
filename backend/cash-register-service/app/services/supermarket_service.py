@@ -1,12 +1,16 @@
 """
 Supermarket Service - Business Logic Layer
 """
+import logging
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.models import Supermarket
 from app.schemas import SupermarketCreate, SupermarketUpdate
+
+# Setup logger for this module
+logger = logging.getLogger("cash-register-service.services.supermarket")
 
 
 class SupermarketService:
@@ -73,8 +77,10 @@ class SupermarketService:
         >>> supermarkets, total = service.list_supermarkets(skip=0, limit=50)
         >>> print(f"Found {total} locations, showing {len(supermarkets)}")
         """
+        logger.debug(f"Listing supermarkets: skip={skip}, limit={limit}")
         total = self.db.query(Supermarket).count()
         supermarkets = self.db.query(Supermarket).offset(skip).limit(limit).all()
+        logger.info(f"Retrieved {len(supermarkets)} supermarkets (total: {total})")
         return supermarkets, total
 
     def get_supermarket_by_id(self, supermarket_id: int) -> Optional[Supermarket]:
