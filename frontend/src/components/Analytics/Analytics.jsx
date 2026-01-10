@@ -172,6 +172,27 @@ function Analytics() {
     return `${sign}${num.toFixed(1)}%`;
   };
 
+  /**
+   * Get top 3 most purchased products (including ties)
+   * Returns all products that have one of the top 3 max quantities sold
+   *
+   * @function
+   * @returns {Array} Products with top 3 max quantities (includes all ties)
+   */
+  const getTopMaxPurchasedProducts = () => {
+    if (topProducts.length === 0) return [];
+
+    // Get unique quantity values sorted in descending order
+    const uniqueQuantities = [...new Set(topProducts.map(p => p.total_quantity))]
+      .sort((a, b) => b - a);
+
+    // Get top 3 unique quantities
+    const top3Quantities = uniqueQuantities.slice(0, 3);
+
+    // Return all products that have one of the top 3 quantities
+    return topProducts.filter(p => top3Quantities.includes(p.total_quantity));
+  };
+
   if (loading) {
     return (
       <div className="analytics">
@@ -376,6 +397,38 @@ function Analytics() {
               </table>
             </div>
           )}
+
+          {/* Top Max Purchased Products Table */}
+          <h3>🔥 Top Max Purchased Products</h3>
+          {(() => {
+            const topMaxProducts = getTopMaxPurchasedProducts();
+            return topMaxProducts.length === 0 ? (
+              <div className="no-data">No product data available yet.</div>
+            ) : (
+              <div className="products-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Quantity Sold</th>
+                      <th>Revenue</th>
+                      <th>Transactions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topMaxProducts.map((product) => (
+                      <tr key={product.product_id}>
+                        <td className="product-name">{product.product_name}</td>
+                        <td>{product.total_quantity}</td>
+                        <td>{formatCurrency(product.total_revenue)}</td>
+                        <td>{product.transaction_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
         </div>
       )}
 
