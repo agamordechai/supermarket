@@ -24,11 +24,18 @@ skinparam rectangle {
 
 actor "User" as user
 
-rectangle "Frontend Container\n(Port 3000)" {
-    component "React App" as react <<Vite>>
-    component "Nginx" as nginx <<Web Server>>
+rectangle "Frontend Containers" {
+    rectangle "Cash Register Frontend\n(Port 3001)" {
+        component "React App" as react_cash <<Vite>>
+        component "Nginx" as nginx_cash <<Web Server>>
+        react_cash -down-> nginx_cash
+    }
 
-    react -down-> nginx
+    rectangle "Analytics Frontend\n(Port 3002)" {
+        component "React App" as react_analytics <<Vite>>
+        component "Nginx" as nginx_analytics <<Web Server>>
+        react_analytics -down-> nginx_analytics
+    }
 }
 
 rectangle "Backend Containers" {
@@ -54,9 +61,10 @@ folder "Data Volume" as data {
 }
 
 ' Connections
-user --> nginx : HTTP\n(localhost:3000)
-nginx --> cash : REST API
-nginx --> analytics : REST API
+user --> nginx_cash : HTTP\n(localhost:3001)
+user --> nginx_analytics : HTTP\n(localhost:3002)
+nginx_cash --> cash : REST API
+nginx_analytics --> analytics : REST API
 
 cash --> shared_db
 analytics --> shared_db

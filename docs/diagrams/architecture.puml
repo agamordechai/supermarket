@@ -14,22 +14,34 @@ skinparam component {
     BackgroundColor<<network>> #F5F5F5
 }
 
-package "Frontend (Port 3000)" <<frontend>> {
-    [React App\n(Vite + Nginx)] as react
+package "Cash Register Frontend (Port 3001)" <<frontend>> {
+    [React App\n(Vite + Nginx)] as react_cash
 
-    package "Components" {
+    package "Cash Register Components" {
+        [CashRegister] as cashregister_ui
+    }
+
+    package "Cash Register Services" {
+        [API Service Layer] as api_layer_cash
+    }
+
+    react_cash --> cashregister_ui
+    cashregister_ui --> api_layer_cash
+}
+
+package "Analytics Frontend (Port 3002)" <<frontend>> {
+    [React App\n(Vite + Nginx)] as react_analytics
+
+    package "Analytics Components" {
         [Analytics Dashboard] as analytics_ui
-        [Cash Register UI] as cashregister_ui
     }
 
-    package "Services" {
-        [API Service Layer] as api_layer
+    package "Analytics Services" {
+        [API Service Layer] as api_layer_analytics
     }
 
-    react --> analytics_ui
-    react --> cashregister_ui
-    analytics_ui --> api_layer
-    cashregister_ui --> api_layer
+    react_analytics --> analytics_ui
+    analytics_ui --> api_layer_analytics
 }
 
 package "Backend Services" <<backend>> {
@@ -114,8 +126,8 @@ package "Data Files" {
 }
 
 ' External connections
-api_layer ..> cash_api : HTTP REST\n(localhost:8001)
-api_layer ..> analytics_api : HTTP REST\n(localhost:8002)
+api_layer_cash ..> cash_api : HTTP REST\n(localhost:8001)
+api_layer_analytics ..> analytics_api : HTTP REST\n(localhost:8002)
 
 db_conn --> postgres : SQLAlchemy\nConnection Pool
 
