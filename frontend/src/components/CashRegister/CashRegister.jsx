@@ -1,20 +1,98 @@
+/**
+ * CashRegister Component - Point of Sale (POS) Interface
+ *
+ * Complete cash register transaction interface for processing customer purchases.
+ * Provides product browsing, cart management, customer selection, and checkout functionality.
+ *
+ * Features:
+ * - Product catalog with grid view and click-to-add functionality
+ * - Shopping cart with quantity management and item removal
+ * - Customer selection (existing or new customer)
+ * - Store/supermarket selection
+ * - Real-time total calculation
+ * - Receipt display after successful checkout
+ * - Error handling and retry functionality
+ *
+ * State Management:
+ * - Data State: supermarkets, products, customers (loaded from backend)
+ * - Selection State: selectedSupermarket, selectedCustomer, isNewCustomer
+ * - Cart State: cart items with product, quantity, and price info
+ * - Form State: newCustomerData for creating new customers
+ * - UI State: loading, error, submitting, receipt display
+ *
+ * API Integration:
+ * - supermarketService.getAll() - Load store list
+ * - productService.getAll() - Load product catalog
+ * - customerService.getAll() - Load customer list
+ * - customerService.create() - Create new customer
+ * - purchaseService.create() - Process purchase transaction
+ *
+ * @component
+ * @example
+ * import CashRegister from './components/CashRegister';
+ *
+ * function App() {
+ *   return <CashRegister />;
+ * }
+ *
+ * @returns {React.ReactElement} Cash register interface with product grid and checkout
+ */
+
 import { useState, useEffect, useCallback } from 'react';
 import { supermarketService, productService, customerService, purchaseService } from '../../services/api';
 import './CashRegister.css';
 
+/**
+ * Main CashRegister component
+ *
+ * @function
+ * @returns {React.ReactElement} Complete cash register interface
+ */
 function CashRegister() {
-  // State for data
+  // ============================================
+  // Data State
+  // ============================================
+
+  /** @type {[Array, Function]} List of available supermarkets */
   const [supermarkets, setSupermarkets] = useState([]);
+
+  /** @type {[Array, Function]} List of available products */
   const [products, setProducts] = useState([]);
+
+  /** @type {[Array, Function]} List of customers */
   const [customers, setCustomers] = useState([]);
 
-  // State for selections
+  // ============================================
+  // Selection State
+  // ============================================
+
+  /** @type {[string, Function]} Currently selected supermarket ID */
   const [selectedSupermarket, setSelectedSupermarket] = useState('');
+
+  /** @type {[string, Function]} Currently selected customer ID */
   const [selectedCustomer, setSelectedCustomer] = useState('');
+
+  /** @type {[boolean, Function]} Whether creating a new customer or selecting existing */
   const [isNewCustomer, setIsNewCustomer] = useState(true);
+
+  // ============================================
+  // Cart State
+  // ============================================
+
+  /**
+   * Shopping cart items
+   * @type {[Array<{product_id: number, product_name: string, unit_price: number, quantity: number}>, Function]}
+   */
   const [cart, setCart] = useState([]);
 
-  // State for new customer form
+  // ============================================
+  // New Customer Form State
+  // ============================================
+
+  /**
+   * Form data for new customer creation
+   * @type {[Object, Function]} Customer form data (first_name, last_name, email, phone)
+   */
   const [newCustomerData, setNewCustomerData] = useState({
     first_name: '',
     last_name: '',
@@ -22,14 +100,34 @@ function CashRegister() {
     phone: '',
   });
 
-  // State for UI
+  // ============================================
+  // UI State
+  // ============================================
+
+  /** @type {[boolean, Function]} Whether data is being loaded */
   const [loading, setLoading] = useState(true);
+
+  /** @type {[string|null, Function]} Error message if any operation fails */
   const [error, setError] = useState(null);
+
+  /** @type {[boolean, Function]} Whether purchase is being processed */
   const [submitting, setSubmitting] = useState(false);
+
+  /** @type {[Object|null, Function]} Last completed purchase (for receipt display) */
   const [lastPurchase, setLastPurchase] = useState(null);
+
+  /** @type {[boolean, Function]} Whether to show receipt modal */
   const [showReceipt, setShowReceipt] = useState(false);
 
-  // Load initial data
+  /**
+   * Load initial data from backend services
+   * Fetches supermarkets, products, and customers in parallel
+   * Sets default supermarket if available
+   *
+   * @async
+   * @function
+   * @returns {Promise<void>}
+   */
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -57,11 +155,25 @@ function CashRegister() {
     }
   }, []);
 
+  /**
+   * Load data on component mount
+   */
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Add product to cart
+  /**
+   * Add product to shopping cart
+   * Creates a new cart item with product details and initial quantity of 1
+   * Products already in cart are not added again
+   *
+   * @function
+   * @param {Object} product - Product to add
+   * @param {number} product.id - Product ID
+   * @param {string} product.product_name - Product name
+   * @param {number} product.unit_price - Product unit price
+   * @returns {void}
+   */
   const addToCart = (product) => {
     setCart(prevCart => {
       const existingItem = prevCart.find(item => item.product_id === product.id);
@@ -78,12 +190,26 @@ function CashRegister() {
     });
   };
 
-  // Remove product from cart
+  /**
+   * Remove product from shopping cart
+   *
+   * @function
+   * @param {number} productId - ID of product to remove
+   * @returns {void}
+   */
   const removeFromCart = (productId) => {
     setCart(prevCart => prevCart.filter(item => item.product_id !== productId));
   };
 
-  // Update quantity
+  /**
+   * Update quantity of cart item
+   * Does not allow quantities less than 1
+   *
+   * @function
+   * @param {number} productId - ID of product to update
+   * @param {number} quantity - New quantity
+   * @returns {void}
+   */
   const updateQuantity = (productId, quantity) => {
     if (quantity < 1) return;
     setCart(prevCart =>
@@ -93,12 +219,31 @@ function CashRegister() {
     );
   };
 
-  // Calculate total
+  /**
+   * Calculate total cart value
+   * Sums unit_price * quantity for all items
+   *
+   * @function
+   * @returns {number} Total cart value
+   */
   const calculateTotal = () => {
     return cart.reduce((sum, item) => sum + (item.unit_price * item.quantity), 0);
   };
 
-  // Handle checkout
+  /**
+   * Handle purchase checkout
+   *
+   * Process:
+   * 1. Validate supermarket and cart not empty
+   * 2. Handle customer (create new or use existing)
+   * 3. Create purchase transaction with items
+   * 4. Display receipt
+   * 5. Clear cart and reset form
+   *
+   * @async
+   * @function
+   * @returns {Promise<void>}
+   */
   const handleCheckout = async () => {
     if (!selectedSupermarket) {
       alert('Please select a supermarket');
@@ -169,7 +314,12 @@ function CashRegister() {
     }
   };
 
-  // Close receipt and reset
+  /**
+   * Close receipt modal and reset
+   *
+   * @function
+   * @returns {void}
+   */
   const closeReceipt = () => {
     setShowReceipt(false);
     setLastPurchase(null);

@@ -10,7 +10,35 @@ from app.schemas import SupermarketCreate, SupermarketUpdate
 
 
 class SupermarketService:
-    """Service class for supermarket-related business logic."""
+    """
+    Service class for supermarket-related business logic.
+
+    Manages supermarket location and store operations for the cash register system.
+    Handles supermarket CRUD operations and location identification using internal IDs
+    and external codes.
+
+    Parameters
+    ----------
+    db : Session
+        SQLAlchemy database session for executing queries.
+
+    Attributes
+    ----------
+    db : Session
+        The database session used for all database operations.
+
+    Notes
+    -----
+    Each supermarket has both an internal database ID and an external code (e.g., 'SMKT001')
+    for location identification. External codes must be unique.
+
+    Examples
+    --------
+    >>> from sqlalchemy.orm import Session
+    >>> service = SupermarketService(db)
+    >>> supermarkets, total = service.list_supermarkets(skip=0, limit=100)
+    >>> store = service.get_supermarket_by_code('SMKT001')
+    """
 
     def __init__(self, db: Session):
         self.db = db
@@ -23,37 +51,129 @@ class SupermarketService:
         """
         List supermarkets with pagination.
 
-        Returns:
-            Tuple of (supermarkets list, total count)
+        Retrieves a paginated list of all supermarket locations.
+
+        Parameters
+        ----------
+        skip : int, default=0
+            Number of records to skip for pagination (offset).
+        limit : int, default=100
+            Maximum number of records to return per page.
+
+        Returns
+        -------
+        tuple[list[Supermarket], int]
+            A tuple containing:
+            - List of Supermarket objects
+            - Total count of all supermarkets
+
+        Examples
+        --------
+        >>> service = SupermarketService(db)
+        >>> supermarkets, total = service.list_supermarkets(skip=0, limit=50)
+        >>> print(f"Found {total} locations, showing {len(supermarkets)}")
         """
         total = self.db.query(Supermarket).count()
         supermarkets = self.db.query(Supermarket).offset(skip).limit(limit).all()
         return supermarkets, total
 
     def get_supermarket_by_id(self, supermarket_id: int) -> Optional[Supermarket]:
-        """Get a supermarket by its internal ID."""
+        """
+        Get a supermarket by its internal ID.
+
+        Parameters
+        ----------
+        supermarket_id : int
+            The internal database ID of the supermarket.
+
+        Returns
+        -------
+        Supermarket or None
+            The Supermarket object if found, None otherwise.
+
+        Examples
+        --------
+        >>> supermarket = service.get_supermarket_by_id(3)
+        >>> if supermarket:
+        ...     print(f"Store: {supermarket.name} at {supermarket.location}")
+        """
         return self.db.query(Supermarket).filter(Supermarket.id == supermarket_id).first()
 
     def get_supermarket_by_code(self, code: str) -> Optional[Supermarket]:
-        """Get a supermarket by its external code (e.g., SMKT001)."""
+        """
+        Get a supermarket by its external code (e.g., SMKT001).
+
+        Parameters
+        ----------
+        code : str
+            The external code identifier for the supermarket.
+
+        Returns
+        -------
+        Supermarket or None
+            The Supermarket object if found, None otherwise.
+
+        Examples
+        --------
+        >>> supermarket = service.get_supermarket_by_code('SMKT001')
+        >>> if supermarket:
+        ...     print(f"Found: {supermarket.name}")
+        """
         return self.db.query(Supermarket).filter(Supermarket.supermarket_id == code).first()
 
     def check_code_exists(self, code: str) -> bool:
-        """Check if a supermarket with the given code exists."""
+        """
+        Check if a supermarket with the given code exists.
+
+        Parameters
+        ----------
+        code : str
+            The external code to check.
+
+        Returns
+        -------
+        bool
+            True if a supermarket with this code exists, False otherwise.
+
+        Examples
+        --------
+        >>> exists = service.check_code_exists('SMKT001')
+        """
         return self.db.query(Supermarket).filter(Supermarket.supermarket_id == code).first() is not None
 
     def create_supermarket(self, supermarket_in: SupermarketCreate) -> Supermarket:
         """
         Create a new supermarket.
 
-        Args:
-            supermarket_in: Supermarket creation data
+        Creates a supermarket location with a unique external code.
 
-        Returns:
-            The created supermarket
+        Parameters
+        ----------
+        supermarket_in : SupermarketCreate
+            Supermarket creation data containing:
+            - supermarket_id : str - External code (must be unique)
+            - name : str - Store name
+            - location : str, optional - Physical location/address
 
-        Raises:
-            ValueError: If supermarket code already exists
+        Returns
+        -------
+        Supermarket
+            The created supermarket object with all fields populated.
+
+        Raises
+        ------
+        ValueError
+            If supermarket code already exists.
+
+        Examples
+        --------
+        >>> from app.schemas import SupermarketCreate
+        >>> store_data = SupermarketCreate(
+        ...     supermarket_id='SMKT001',
+        ...     name='Downtown Store',
+        ...     location='123 Main St'
+        ... )
+        >>> supermarket = service.create_supermarket(store_data)
         """
         # Check if supermarket_id already exists
         if self.check_code_exists(supermarket_in.supermarket_id):
@@ -77,12 +197,26 @@ class SupermarketService:
         """
         Update an existing supermarket.
 
-        Args:
-            supermarket_id: The supermarket's internal ID
-            supermarket_in: Update data
+        Updates one or more supermarket fields. Only provided fields are updated
+        (partial updates).
 
-        Returns:
-            The updated supermarket or None if not found
+        Parameters
+        ----------
+        supermarket_id : int
+            The internal ID of the supermarket to update.
+        supermarket_in : SupermarketUpdate
+            Update data containing only fields to be changed.
+
+        Returns
+        -------
+        Supermarket or None
+            The updated Supermarket object, or None if supermarket not found.
+
+        Examples
+        --------
+        >>> from app.schemas import SupermarketUpdate
+        >>> update_data = SupermarketUpdate(name='New Store Name')
+        >>> updated = service.update_supermarket(3, update_data)
         """
         supermarket = self.get_supermarket_by_id(supermarket_id)
         if not supermarket:
@@ -100,8 +234,23 @@ class SupermarketService:
         """
         Delete a supermarket.
 
-        Returns:
-            True if deleted, False if not found
+        Permanently removes a supermarket location from the database.
+
+        Parameters
+        ----------
+        supermarket_id : int
+            The internal ID of the supermarket to delete.
+
+        Returns
+        -------
+        bool
+            True if supermarket was deleted, False if supermarket not found.
+
+        Examples
+        --------
+        >>> deleted = service.delete_supermarket(3)
+        >>> if deleted:
+        ...     print("Supermarket removed")
         """
         supermarket = self.get_supermarket_by_id(supermarket_id)
         if not supermarket:

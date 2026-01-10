@@ -12,7 +12,37 @@ from app.schemas import PurchaseCreate, PurchaseItemResponse, PurchaseResponse
 
 
 class PurchaseService:
-    """Service class for purchase-related business logic."""
+    """
+    Service class for purchase-related business logic.
+
+    Manages purchase transactions and order fulfillment for the cash register system.
+    Handles purchase creation with full validation, multi-item baskets, and purchase
+    history tracking.
+
+    Parameters
+    ----------
+    db : Session
+        SQLAlchemy database session for executing queries.
+
+    Attributes
+    ----------
+    db : Session
+        The database session used for all database operations.
+
+    Notes
+    -----
+    Purchase creation validates all entities (supermarket, customer, products) and
+    automatically calculates totals. Purchases are immutable after creation; deletion
+    removes entire transactions including all items. Supports comprehensive filtering
+    and history queries for both customers and supermarket locations.
+
+    Examples
+    --------
+    >>> from sqlalchemy.orm import Session
+    >>> service = PurchaseService(db)
+    >>> purchases, total = service.list_purchases(skip=0, limit=100)
+    >>> response = service.create_purchase(purchase_in)
+    """
 
     def __init__(self, db: Session):
         self.db = db
@@ -29,8 +59,50 @@ class PurchaseService:
         """
         List purchases with pagination and optional filtering.
 
-        Returns:
-            Tuple of (purchases list, total count)
+        Retrieves a paginated list of purchases with flexible filtering by
+        supermarket, customer, and date range. Results are ordered by timestamp
+        (newest first).
+
+        Parameters
+        ----------
+        skip : int, default=0
+            Number of records to skip for pagination (offset).
+        limit : int, default=100
+            Maximum number of records to return per page.
+        supermarket_id : int, optional
+            Filter by specific supermarket location.
+        customer_id : int, optional
+            Filter by specific customer.
+        start_date : datetime, optional
+            Filter purchases from this date (inclusive).
+        end_date : datetime, optional
+            Filter purchases up to this date (inclusive).
+
+        Returns
+        -------
+        tuple[list[Purchase], int]
+            A tuple containing:
+            - List of Purchase objects matching the criteria
+            - Total count of matching purchases (before pagination)
+
+        Notes
+        -----
+        Filters can be combined. Results are ordered by timestamp descending
+        (newest purchases first).
+
+        Examples
+        --------
+        >>> service = PurchaseService(db)
+        >>> purchases, total = service.list_purchases(skip=0, limit=50)
+        >>> # Filter by customer
+        >>> customer_purchases, total = service.list_purchases(customer_id=5)
+        >>> # Filter by supermarket and date range
+        >>> from datetime import datetime
+        >>> purchases, total = service.list_purchases(
+        ...     supermarket_id=2,
+        ...     start_date=datetime(2024, 1, 1),
+        ...     end_date=datetime(2024, 1, 31)
+        ... )
         """
         query = self.db.query(Purchase)
 
@@ -51,30 +123,130 @@ class PurchaseService:
         return purchases, total
 
     def get_purchase_by_id(self, purchase_id: int) -> Optional[Purchase]:
-        """Get a purchase by its ID (without items loaded)."""
+        """
+        Get a purchase by its ID (without items loaded).
+
+        Parameters
+        ----------
+        purchase_id : int
+            The internal ID of the purchase.
+
+        Returns
+        -------
+        Purchase or None
+            The Purchase object if found, None otherwise. Note: items are not loaded.
+
+        Notes
+        -----
+        Use get_purchase_with_items() if you need purchase items included.
+
+        Examples
+        --------
+        >>> purchase = service.get_purchase_by_id(100)
+        """
         return self.db.query(Purchase).filter(Purchase.id == purchase_id).first()
 
     def get_purchase_with_items(self, purchase_id: int) -> Optional[Purchase]:
-        """Get a purchase by its ID with all items and products loaded."""
+        """
+        Get a purchase by its ID with all items and products loaded.
+
+        Parameters
+        ----------
+        purchase_id : int
+            The internal ID of the purchase.
+
+        Returns
+        -------
+        Purchase or None
+            The Purchase object with all items and related products loaded, or None if not found.
+
+        Notes
+        -----
+        This uses eager loading (joinedload) for efficiency. Use for displaying complete
+        purchase details.
+
+        Examples
+        --------
+        >>> purchase = service.get_purchase_with_items(100)
+        >>> if purchase:
+        ...     for item in purchase.items:
+        ...         print(f"{item.product.product_name}: {item.quantity}")
+        """
         return self.db.query(Purchase).options(
             joinedload(Purchase.items).joinedload(PurchaseItem.product)
         ).filter(Purchase.id == purchase_id).first()
 
     def get_customer_by_id(self, customer_id: int) -> Optional[Customer]:
-        """Get a customer by ID."""
+        """
+        Get a customer by ID.
+
+        Parameters
+        ----------
+        customer_id : int
+            Customer internal ID.
+
+        Returns
+        -------
+        Customer or None
+            The Customer object if found, None otherwise.
+        """
         return self.db.query(Customer).filter(Customer.id == customer_id).first()
 
     def get_supermarket_by_id(self, supermarket_id: int) -> Optional[Supermarket]:
-        """Get a supermarket by ID."""
+        """
+        Get a supermarket by ID.
+
+        Parameters
+        ----------
+        supermarket_id : int
+            Supermarket internal ID.
+
+        Returns
+        -------
+        Supermarket or None
+            The Supermarket object if found, None otherwise.
+        """
         return self.db.query(Supermarket).filter(Supermarket.id == supermarket_id).first()
 
     def get_products_by_ids(self, product_ids: list[int]) -> dict[int, Product]:
-        """Get products by their IDs as a dictionary."""
+        """
+        Get products by their IDs as a dictionary.
+
+        Parameters
+        ----------
+        product_ids : list[int]
+            List of product IDs to retrieve.
+
+        Returns
+        -------
+        dict[int, Product]
+            Dictionary mapping product_id to Product object.
+        """
         products = self.db.query(Product).filter(Product.id.in_(product_ids)).all()
         return {p.id: p for p in products}
 
     def build_purchase_response(self, purchase: Purchase) -> PurchaseResponse:
-        """Build a PurchaseResponse from a Purchase with items loaded."""
+        """
+        Build a PurchaseResponse from a Purchase with items loaded.
+
+        Constructs a complete response object with all items and product information,
+        suitable for API responses.
+
+        Parameters
+        ----------
+        purchase : Purchase
+            A Purchase object with items already loaded (use get_purchase_with_items).
+
+        Returns
+        -------
+        PurchaseResponse
+            A complete purchase response with all items and product details.
+
+        Examples
+        --------
+        >>> purchase = service.get_purchase_with_items(100)
+        >>> response = service.build_purchase_response(purchase)
+        """
         items = []
         for item in purchase.items:
             items.append(PurchaseItemResponse(
@@ -101,20 +273,52 @@ class PurchaseService:
         """
         Create a new purchase transaction.
 
-        This simulates a cash register transaction:
-        - Validates supermarket and customer exist
-        - Validates all products exist
-        - Calculates prices and totals
-        - Creates the purchase and all items
+        Simulates a complete cash register transaction with comprehensive validation
+        and automatic price calculation. Validates all entities and creates purchase
+        with items atomically.
 
-        Args:
-            purchase_in: Purchase creation data
+        Parameters
+        ----------
+        purchase_in : PurchaseCreate
+            Purchase creation data containing:
+            - supermarket_id : int - Location of purchase
+            - customer_id : int - Customer making the purchase
+            - items : list[PurchaseItemCreate] - Items being purchased
+            - timestamp : datetime, optional - Transaction time (defaults to now)
 
-        Returns:
-            The created purchase with items
+        Returns
+        -------
+        PurchaseResponse
+            Complete purchase response with all items, calculated totals, and
+            product details.
 
-        Raises:
-            ValueError: If validation fails (supermarket, customer, products not found, or no items)
+        Raises
+        ------
+        ValueError
+            If supermarket not found, customer not found, products not found,
+            or no items provided.
+
+        Notes
+        -----
+        - All validations occur before any database writes
+        - Unit prices are fetched from current product records
+        - Totals are calculated automatically from item prices
+        - Timestamp defaults to current UTC time if not provided
+        - Transaction is atomic; either all or nothing is created
+
+        Examples
+        --------
+        >>> from app.schemas import PurchaseCreate, PurchaseItemCreate
+        >>> items = [
+        ...     PurchaseItemCreate(product_id=1, quantity=2),
+        ...     PurchaseItemCreate(product_id=5, quantity=1)
+        ... ]
+        >>> purchase_data = PurchaseCreate(
+        ...     supermarket_id=1,
+        ...     customer_id=10,
+        ...     items=items
+        ... )
+        >>> response = service.create_purchase(purchase_data)
         """
         # Validate supermarket exists
         supermarket = self.get_supermarket_by_id(purchase_in.supermarket_id)
@@ -210,8 +414,23 @@ class PurchaseService:
         """
         Delete a purchase and all its items.
 
-        Returns:
-            True if deleted, False if not found
+        Permanently removes a complete transaction including all items.
+
+        Parameters
+        ----------
+        purchase_id : int
+            The internal ID of the purchase to delete.
+
+        Returns
+        -------
+        bool
+            True if purchase was deleted, False if purchase not found.
+
+        Examples
+        --------
+        >>> deleted = service.delete_purchase(100)
+        >>> if deleted:
+        ...     print("Transaction removed")
         """
         purchase = self.get_purchase_by_id(purchase_id)
         if not purchase:
@@ -230,8 +449,39 @@ class PurchaseService:
         """
         Get purchase history for a specific customer.
 
-        Returns:
-            Tuple of (purchases list, total count, customer_exists)
+        Retrieves all purchases by a customer with pagination, ordered by
+        timestamp (newest first).
+
+        Parameters
+        ----------
+        customer_id : int
+            The customer ID to fetch history for.
+        skip : int, default=0
+            Number of records to skip for pagination.
+        limit : int, default=100
+            Maximum number of records to return.
+
+        Returns
+        -------
+        tuple[list[Purchase], int, bool]
+            A tuple containing:
+            - List of Purchase objects
+            - Total count of customer's purchases
+            - Boolean indicating if customer exists
+
+        Notes
+        -----
+        If customer doesn't exist, returns empty list, 0 count, and False flag.
+
+        Examples
+        --------
+        >>> purchases, total, exists = service.get_customer_purchase_history(
+        ...     customer_id=5,
+        ...     skip=0,
+        ...     limit=20
+        ... )
+        >>> if exists:
+        ...     print(f"Customer has {total} purchases")
         """
         # Validate customer exists
         customer = self.get_customer_by_id(customer_id)
@@ -254,8 +504,45 @@ class PurchaseService:
         """
         Get all transactions for a specific supermarket.
 
-        Returns:
-            Tuple of (purchases list, total count, supermarket_exists)
+        Retrieves all purchases at a location with optional date filtering and
+        pagination, ordered by timestamp (newest first).
+
+        Parameters
+        ----------
+        supermarket_id : int
+            The supermarket location ID.
+        skip : int, default=0
+            Number of records to skip for pagination.
+        limit : int, default=100
+            Maximum number of records to return.
+        start_date : datetime, optional
+            Filter transactions from this date (inclusive).
+        end_date : datetime, optional
+            Filter transactions up to this date (inclusive).
+
+        Returns
+        -------
+        tuple[list[Purchase], int, bool]
+            A tuple containing:
+            - List of Purchase objects matching criteria
+            - Total count of matching transactions
+            - Boolean indicating if supermarket exists
+
+        Notes
+        -----
+        If supermarket doesn't exist, returns empty list, 0 count, and False flag.
+        Date filters can be used independently or together.
+
+        Examples
+        --------
+        >>> from datetime import datetime
+        >>> purchases, total, exists = service.get_supermarket_transactions(
+        ...     supermarket_id=1,
+        ...     start_date=datetime(2024, 1, 1),
+        ...     end_date=datetime(2024, 1, 31)
+        ... )
+        >>> if exists:
+        ...     print(f"Location had {total} transactions in January")
         """
         # Validate supermarket exists
         supermarket = self.get_supermarket_by_id(supermarket_id)
