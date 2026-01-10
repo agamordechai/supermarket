@@ -399,9 +399,17 @@ class TestProductServiceUnit:
         mock_product = Mock()
         mock_product.id = 1
 
-        mock_query = Mock()
-        mock_query.filter.return_value.first.side_effect = [mock_product, None]
-        self.mock_db.query.return_value = mock_query
+        # Create a mock for each query call
+        # First query is for get_product_by_id (returns the product)
+        # Second query is for check_product_name_exists (returns None to indicate no duplicate)
+        mock_query_get = Mock()
+        mock_query_get.filter.return_value.first.return_value = mock_product
+
+        mock_query_check = Mock()
+        # check_product_name_exists filters and checks first() is not None
+        mock_query_check.filter.return_value.filter.return_value.first.return_value = None
+
+        self.mock_db.query.side_effect = [mock_query_get, mock_query_check]
 
         update_data = ProductUpdate(product_name="  NEW NAME  ")
         self.service.update_product(1, update_data)

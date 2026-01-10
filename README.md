@@ -277,21 +277,33 @@ supermarket/
 
 ## 🧪 Testing
 
-### Backend Tests (pytest)
+### Run All Tests
+
+From the project root directory:
 
 ```bash
-# Run tests for cash-register-service
+# Run all backend and frontend tests
+./run_tests.sh
+```
+
+### Backend Tests (pytest)
+
+From the project root directory:
+
+```bash
+# Run cash-register-service tests (252 tests)
+pytest backend/cash-register-service/tests/
+
+# Run analytics-service tests (108 tests)
+pytest backend/analytics-service/tests/
+```
+
+Or from within each service directory:
+
+```bash
 cd backend/cash-register-service
-pip install -e ".[dev]"
 pytest
 
-# Run with coverage
-pytest --cov=app --cov-report=html
-
-# Run specific test file
-pytest tests/test_products.py -v
-
-# Run tests for analytics-service
 cd backend/analytics-service
 pytest
 ```
@@ -299,23 +311,18 @@ pytest
 ### Frontend Tests (Vitest)
 
 ```bash
-# Cash Register Frontend
+# Cash Register Frontend (9 tests)
 cd frontend-cash-register
 npm install
 npm test           # Watch mode
 npm run test:run   # Single run
 
-# Analytics Frontend
+# Analytics Frontend (11 tests)
 cd frontend-analytics
 npm install
 npm test
 npm run test:coverage
 ```
-
-### Test Coverage Goals
-
-- Backend: 80%+ coverage
-- Frontend: 70%+ coverage
 
 ---
 

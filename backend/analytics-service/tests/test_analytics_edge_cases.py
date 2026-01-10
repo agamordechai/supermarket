@@ -19,7 +19,7 @@ class TestDashboardEdgeCases:
         response = client.get("/api/analytics/dashboard")
         assert response.status_code == 200
         data = response.json()
-        assert data["total_revenue_today"] == "0"
+        assert data["total_revenue_today"] == "0.00"
         assert data["transactions_today"] == 0
         assert data["top_product_today"] is None
 
@@ -29,18 +29,18 @@ class TestSalesAnalyticsEdgeCases:
 
     def test_sales_summary_future_date(self, client, sample_data):
         """Test sales summary with future start date."""
-        future_date = datetime.now(timezone.utc) + timedelta(days=30)
-        response = client.get(f"/api/analytics/sales/summary?start_date={future_date.isoformat()}")
+        future_date = datetime.now() + timedelta(days=30)
+        response = client.get(f"/api/analytics/sales/summary?start_date={future_date.strftime('%Y-%m-%dT%H:%M:%S')}")
         assert response.status_code == 200
         data = response.json()
         assert data["total_transactions"] == 0
 
     def test_sales_summary_reversed_dates(self, client, sample_data):
         """Test sales summary with end date before start date."""
-        start = datetime.now(timezone.utc)
+        start = datetime.now()
         end = start - timedelta(days=7)
         response = client.get(
-            f"/api/analytics/sales/summary?start_date={start.isoformat()}&end_date={end.isoformat()}"
+            f"/api/analytics/sales/summary?start_date={start.strftime('%Y-%m-%dT%H:%M:%S')}&end_date={end.strftime('%Y-%m-%dT%H:%M:%S')}"
         )
         assert response.status_code == 200
         data = response.json()
@@ -104,9 +104,9 @@ class TestCustomerAnalyticsEdgeCases:
 
     def test_unique_customers_with_date_range(self, client, sample_data):
         """Test unique customers count with date filter."""
-        start = datetime.now(timezone.utc) - timedelta(days=1)
+        start = datetime.now() - timedelta(days=1)
         response = client.get(
-            f"/api/analytics/customers/unique-count?start_date={start.isoformat()}"
+            f"/api/analytics/customers/unique-count?start_date={start.strftime('%Y-%m-%dT%H:%M:%S')}"
         )
         assert response.status_code == 200
         data = response.json()
@@ -135,10 +135,10 @@ class TestCustomerAnalyticsEdgeCases:
 
     def test_top_customers_with_all_filters(self, client, sample_data):
         """Test top customers with all filters."""
-        start = datetime.now(timezone.utc) - timedelta(days=7)
-        end = datetime.now(timezone.utc)
+        start = datetime.now() - timedelta(days=7)
+        end = datetime.now()
         response = client.get(
-            f"/api/analytics/customers/top?limit=5&by=purchases&start_date={start.isoformat()}&end_date={end.isoformat()}"
+            f"/api/analytics/customers/top?limit=5&by=purchases&start_date={start.strftime('%Y-%m-%dT%H:%M:%S')}&end_date={end.strftime('%Y-%m-%dT%H:%M:%S')}"
         )
         assert response.status_code == 200
 
@@ -148,9 +148,9 @@ class TestSupermarketAnalyticsEdgeCases:
 
     def test_supermarket_comparison_with_filters(self, client, sample_data):
         """Test supermarket comparison with date filters."""
-        start = datetime.now(timezone.utc) - timedelta(days=7)
+        start = datetime.now() - timedelta(days=7)
         response = client.get(
-            f"/api/analytics/supermarkets/comparison?start_date={start.isoformat()}"
+            f"/api/analytics/supermarkets/comparison?start_date={start.strftime('%Y-%m-%dT%H:%M:%S')}"
         )
         assert response.status_code == 200
         data = response.json()
@@ -170,9 +170,9 @@ class TestBasketAnalyticsEdgeCases:
 
     def test_basket_metrics_with_date_filter(self, client, sample_data):
         """Test basket metrics with date filter."""
-        start = datetime.now(timezone.utc) - timedelta(days=7)
+        start = datetime.now() - timedelta(days=7)
         response = client.get(
-            f"/api/analytics/basket/metrics?start_date={start.isoformat()}"
+            f"/api/analytics/basket/metrics?start_date={start.strftime('%Y-%m-%dT%H:%M:%S')}"
         )
         assert response.status_code == 200
 

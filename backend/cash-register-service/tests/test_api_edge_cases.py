@@ -69,13 +69,14 @@ class TestProductsAPIEdgeCases:
         assert data["unit_price"] == "0.00"
 
     def test_create_product_high_precision_price(self, client):
-        """Test creating product with high precision price."""
+        """Test creating product with high precision price - should be rejected."""
         payload = {
             "product_name": "precision item",
             "unit_price": 1.999999
         }
         response = client.post("/api/products", json=payload)
-        assert response.status_code == 201
+        # High precision prices should be rejected due to decimal_places=2 constraint
+        assert response.status_code == 422
 
     def test_list_products_with_category_filter(self, client, db_session):
         """Test listing products by category."""

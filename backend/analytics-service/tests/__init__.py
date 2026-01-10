@@ -1,2 +1,1 @@
-# Analytics Service Tests
-
+# Analytics service tests package

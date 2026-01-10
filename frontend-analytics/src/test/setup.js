@@ -1,41 +1,40 @@
 /**
-});
-  console.error = originalError;
-afterAll(() => {
-
-});
-  };
-    originalError.call(console, ...args);
-    }
-      return;
-    ) {
-      args[0].includes('Warning: ReactDOM.render is no longer supported')
-      typeof args[0] === 'string' &&
-    if (
-  console.error = (...args) => {
-beforeAll(() => {
-const originalError = console.error;
-// Suppress console errors during tests
-
-window.scrollTo = vi.fn();
-// Mock scrollTo
-
-});
-  })),
-    dispatchEvent: vi.fn(),
-    removeEventListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeListener: vi.fn(),
-    addListener: vi.fn(),
-    onchange: null,
-    media: query,
-    matches: false,
-  value: vi.fn().mockImplementation(query => ({
-  writable: true,
-Object.defineProperty(window, 'matchMedia', {
-// Mock window.matchMedia
-
-import '@testing-library/jest-dom';
- */
  * Vitest setup file
+ */
+import '@testing-library/jest-dom';
 
+// Mock window.matchMedia
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation(query => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
+});
+
+// Mock scrollTo
+window.scrollTo = vi.fn();
+
+// Suppress console errors during tests
+const originalError = console.error;
+beforeAll(() => {
+  console.error = (...args) => {
+    if (
+      typeof args[0] === 'string' &&
+      args[0].includes('Warning: ReactDOM.render is no longer supported')
+    ) {
+      return;
+    }
+    originalError.call(console, ...args);
+  };
+});
+
+afterAll(() => {
+  console.error = originalError;
+});

@@ -15,7 +15,11 @@ os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ["POSTGRES_HOST"] = "localhost"
 
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pathlib import Path
+# Add backend directory to path for shared module access
+backend_dir = Path(__file__).resolve().parent.parent.parent
+if str(backend_dir) not in sys.path:
+    sys.path.insert(0, str(backend_dir))
 
 from shared.models import Base, Supermarket, Product, Customer, Purchase, PurchaseItem
 from shared.connection import get_db

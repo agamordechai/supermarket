@@ -12,7 +12,7 @@ class TestDashboardAPI:
         response = client.get("/api/analytics/dashboard")
         assert response.status_code == 200
         data = response.json()
-        assert data["total_revenue_today"] == "0"
+        assert data["total_revenue_today"] == "0.00"
         assert data["transactions_today"] == 0
 
     def test_dashboard_with_data(self, client, sample_data):

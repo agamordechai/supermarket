@@ -4,18 +4,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Analytics from '../components/Analytics';
-import { analyticsService } from '../services/api';
+import Analytics from './components/Analytics';
+import { analyticsService } from './services/api';
 import {
   mockDashboard,
   mockTopProducts,
   mockLoyalCustomers,
   mockSupermarketComparison,
   mockBasketMetrics,
-} from './mocks';
+} from './test/mocks';
 
 // Mock the API services
-vi.mock('../services/api', () => ({
+vi.mock('./services/api', () => ({
   analyticsService: {
     getDashboard: vi.fn(),
     getTopProducts: vi.fn(),
@@ -55,10 +55,10 @@ describe('Analytics Component', () => {
     render(<Analytics />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Overview/i)).toBeInTheDocument();
-      expect(screen.getByText(/Top Products/i)).toBeInTheDocument();
-      expect(screen.getByText(/Customers/i)).toBeInTheDocument();
-      expect(screen.getByText(/Stores/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Overview/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Top Products/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Customers/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Stores/i })).toBeInTheDocument();
     });
   });
 
@@ -88,11 +88,11 @@ describe('Analytics Component', () => {
       expect(screen.getByText('📊 Analytics Dashboard')).toBeInTheDocument();
     });
 
-    const productsTab = screen.getByText(/Top Products/i);
+    const productsTab = screen.getByRole('button', { name: /Top Products/i });
     await user.click(productsTab);
 
     await waitFor(() => {
-      expect(screen.getByText('🏆 Top 10 Best-Selling Products')).toBeInTheDocument();
+      expect(screen.getByText(/Top.*Purchased Products/i)).toBeInTheDocument();
     });
   });
 

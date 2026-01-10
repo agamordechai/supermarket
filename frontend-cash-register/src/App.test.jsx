@@ -4,12 +4,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import CashRegister from '../components/CashRegister';
-import { supermarketService, productService, customerService, purchaseService } from '../services/api';
-import { mockSupermarkets, mockProducts, mockCustomers, mockPurchaseResponse, mockNewCustomer } from './mocks';
+import CashRegister from './components/CashRegister';
+import { supermarketService, productService, customerService, purchaseService } from './services/api';
+import { mockSupermarkets, mockProducts, mockCustomers, mockPurchaseResponse, mockNewCustomer } from './test/mocks';
 
 // Mock the API services
-vi.mock('../services/api', () => ({
+vi.mock('./services/api', () => ({
   supermarketService: {
     getAll: vi.fn(),
   },

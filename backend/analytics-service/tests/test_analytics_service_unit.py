@@ -160,6 +160,7 @@ class TestDailySalesUnit:
         mock_query.group_by.return_value = mock_query
         mock_query.order_by.return_value.all.return_value = [mock_result]
         mock_query.join.return_value = mock_query
+        mock_query.all.return_value = []  # For items_query.group_by().all()
         self.mock_db.query.return_value = mock_query
 
         response = self.service.get_daily_sales()
@@ -172,6 +173,7 @@ class TestDailySalesUnit:
         mock_query = Mock()
         mock_query.filter.return_value = mock_query
         mock_query.group_by.return_value.order_by.return_value.all.return_value = []
+        mock_query.group_by.return_value.all.return_value = []  # For items_query
         mock_query.join.return_value = mock_query
         self.mock_db.query.return_value = mock_query
 
@@ -190,6 +192,7 @@ class TestDailySalesUnit:
         mock_query = Mock()
         mock_query.filter.return_value = mock_query
         mock_query.group_by.return_value.order_by.return_value.all.return_value = []
+        mock_query.group_by.return_value.all.return_value = []  # For items_query
         mock_query.join.return_value = mock_query
         self.mock_db.query.return_value = mock_query
 
@@ -519,7 +522,7 @@ class TestSupermarketComparisonUnit:
         mock_query.filter.return_value = mock_query
         mock_query.group_by.return_value = mock_query
         mock_query.order_by.return_value.all.return_value = []
-        mock_query.join.return_value.group_by.return_value.all.return_value = []
+        mock_query.join.return_value.filter.return_value.group_by.return_value.all.return_value = []
         self.mock_db.query.return_value = mock_query
 
         start_date = datetime.now(timezone.utc) - timedelta(days=30)
