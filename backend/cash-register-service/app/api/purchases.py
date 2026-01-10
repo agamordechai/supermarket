@@ -216,16 +216,16 @@ def get_purchase(
             "supermarket_id": 1,
             "customer_id": 5,
             "timestamp": "2025-01-10T15:30:00",
-            "total_amount": "45.99",
+            "total_amount": "42.00",
             "created_at": "2025-01-10T15:30:00",
             "items": [
                 {
                     "id": 250,
                     "purchase_id": 100,
                     "product_id": 42,
-                    "quantity": 2,
+                    "quantity": 1,
                     "unit_price": "3.99",
-                    "subtotal": "7.98",
+                    "subtotal": "3.99",
                     "product_name": "fresh bread"
                 },
                 {
@@ -289,6 +289,7 @@ def create_purchase(
     - Totals are calculated automatically
     - Timestamp defaults to current UTC time
     - Transaction is atomic; all or nothing
+    - Each item can only have quantity of 1 (one unit per product per purchase)
 
     Examples
     --------
@@ -301,7 +302,7 @@ def create_purchase(
             "items": [
                 {
                     "product_id": 42,
-                    "quantity": 2
+                    "quantity": 1
                 },
                 {
                     "product_id": 10,
@@ -317,16 +318,16 @@ def create_purchase(
             "supermarket_id": 1,
             "customer_id": 5,
             "timestamp": "2025-01-10T15:30:00Z",
-            "total_amount": "45.99",
+            "total_amount": "42.00",
             "created_at": "2025-01-10T15:30:00",
             "items": [
                 {
                     "id": 250,
                     "purchase_id": 100,
                     "product_id": 42,
-                    "quantity": 2,
+                    "quantity": 1,
                     "unit_price": "3.99",
-                    "subtotal": "7.98",
+                    "subtotal": "3.99",
                     "product_name": "fresh bread"
                 },
                 {

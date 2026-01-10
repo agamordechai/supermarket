@@ -749,3 +749,82 @@ class TestPurchaseServiceUnit:
         assert len(response.items) == 1
         assert response.items[0].product_name == "milk"
 
+
+class TestPurchaseItemCreateSchemaValidation:
+    """Unit tests for PurchaseItemCreate schema quantity validation."""
+
+    def test_quantity_one_is_valid(self):
+        """Test that quantity of 1 is valid."""
+        item = PurchaseItemCreate(product_id=1, quantity=1)
+        assert item.quantity == 1
+
+    def test_quantity_defaults_to_one(self):
+        """Test that quantity defaults to 1 when not provided."""
+        item = PurchaseItemCreate(product_id=1)
+        assert item.quantity == 1
+
+    def test_quantity_zero_is_invalid(self):
+        """Test that quantity of 0 raises validation error."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError) as exc_info:
+            PurchaseItemCreate(product_id=1, quantity=0)
+        assert "quantity" in str(exc_info.value).lower()
+
+    def test_quantity_two_is_invalid(self):
+        """Test that quantity of 2 raises validation error."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError) as exc_info:
+            PurchaseItemCreate(product_id=1, quantity=2)
+        assert "quantity" in str(exc_info.value).lower()
+
+    def test_quantity_large_number_is_invalid(self):
+        """Test that large quantity raises validation error."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError) as exc_info:
+            PurchaseItemCreate(product_id=1, quantity=100)
+        assert "quantity" in str(exc_info.value).lower()
+
+    def test_quantity_negative_is_invalid(self):
+        """Test that negative quantity raises validation error."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError) as exc_info:
+            PurchaseItemCreate(product_id=1, quantity=-1)
+        assert "quantity" in str(exc_info.value).lower()
+
+    def test_multiple_items_with_quantity_one(self):
+        """Test creating multiple PurchaseItemCreate with quantity 1."""
+        items = [
+            PurchaseItemCreate(product_id=1, quantity=1),
+            PurchaseItemCreate(product_id=2, quantity=1),
+            PurchaseItemCreate(product_id=3, quantity=1),
+        ]
+        for item in items:
+            assert item.quantity == 1
+
+    def test_purchase_create_with_valid_items(self):
+        """Test PurchaseCreate accepts items with quantity 1."""
+        purchase = PurchaseCreate(
+            supermarket_id=1,
+            customer_id=1,
+            items=[
+                PurchaseItemCreate(product_id=1, quantity=1),
+                PurchaseItemCreate(product_id=2, quantity=1),
+            ]
+        )
+        assert len(purchase.items) == 2
+        for item in purchase.items:
+            assert item.quantity == 1
+
+    def test_purchase_create_with_invalid_item_quantity(self):
+        """Test PurchaseCreate rejects items with quantity > 1."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
+            PurchaseCreate(
+                supermarket_id=1,
+                customer_id=1,
+                items=[
+                    PurchaseItemCreate(product_id=1, quantity=2),
+                ]
+            )
+
+

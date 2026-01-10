@@ -111,8 +111,46 @@ class TestProductsAPIEdgeCases:
 class TestPurchasesAPIEdgeCases:
     """Test edge cases for purchases endpoints."""
 
-    def test_create_purchase_large_quantity(self, client, sample_supermarket, sample_customer, sample_products):
-        """Test creating purchase with large quantity."""
+    def test_create_purchase_quantity_zero_rejected(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity of 0 is rejected."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id, "quantity": 0}
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 422  # Validation error
+
+    def test_create_purchase_quantity_one_accepted(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity of 1 is accepted."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id, "quantity": 1}
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["items"][0]["quantity"] == 1
+
+    def test_create_purchase_quantity_two_rejected(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity of 2 is rejected."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id, "quantity": 2}
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 422  # Validation error
+
+    def test_create_purchase_quantity_large_rejected(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that large quantity values are rejected."""
         payload = {
             "supermarket_id": sample_supermarket.id,
             "customer_id": sample_customer.id,
@@ -121,18 +159,74 @@ class TestPurchasesAPIEdgeCases:
             ]
         }
         response = client.post("/api/purchases", json=payload)
-        assert response.status_code == 201
-        data = response.json()
-        assert data["items"][0]["quantity"] == 9999
+        assert response.status_code == 422  # Validation error
 
-    def test_create_purchase_multiple_same_product(self, client, sample_supermarket, sample_customer, sample_products):
-        """Test creating purchase with same product listed twice."""
+    def test_create_purchase_quantity_negative_rejected(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that negative quantity is rejected."""
         payload = {
             "supermarket_id": sample_supermarket.id,
             "customer_id": sample_customer.id,
             "items": [
-                {"product_id": sample_products[0].id, "quantity": 2},
-                {"product_id": sample_products[0].id, "quantity": 3}
+                {"product_id": sample_products[0].id, "quantity": -1}
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 422  # Validation error
+
+    def test_create_purchase_quantity_default_is_one(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity defaults to 1 when not provided."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id}  # No quantity specified
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["items"][0]["quantity"] == 1
+
+    def test_create_purchase_multiple_items_all_quantity_one(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test creating purchase with multiple items, each with quantity 1."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id, "quantity": 1},
+                {"product_id": sample_products[1].id, "quantity": 1},
+                {"product_id": sample_products[2].id, "quantity": 1},
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 201
+        data = response.json()
+        assert len(data["items"]) == 3
+        for item in data["items"]:
+            assert item["quantity"] == 1
+
+    def test_create_purchase_one_invalid_quantity_rejects_all(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test that if one item has invalid quantity, the entire purchase is rejected."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id, "quantity": 1},
+                {"product_id": sample_products[1].id, "quantity": 2},  # Invalid
+                {"product_id": sample_products[2].id, "quantity": 1},
+            ]
+        }
+        response = client.post("/api/purchases", json=payload)
+        assert response.status_code == 422  # Validation error
+
+    def test_create_purchase_multiple_same_product(self, client, sample_supermarket, sample_customer, sample_products):
+        """Test creating purchase with same product listed twice (each with quantity 1)."""
+        payload = {
+            "supermarket_id": sample_supermarket.id,
+            "customer_id": sample_customer.id,
+            "items": [
+                {"product_id": sample_products[0].id, "quantity": 1},
+                {"product_id": sample_products[0].id, "quantity": 1}
             ]
         }
         response = client.post("/api/purchases", json=payload)
@@ -213,16 +307,16 @@ class TestDataIntegrity:
             "supermarket_id": sample_supermarket.id,
             "customer_id": sample_customer.id,
             "items": [
-                {"product_id": sample_products[0].id, "quantity": 2},  # 2 * 1.50 = 3.00
-                {"product_id": sample_products[1].id, "quantity": 3},  # 3 * 2.00 = 6.00
+                {"product_id": sample_products[0].id, "quantity": 1},  # 1 * 1.50 = 1.50
+                {"product_id": sample_products[1].id, "quantity": 1},  # 1 * 2.00 = 2.00
                 {"product_id": sample_products[2].id, "quantity": 1},  # 1 * 3.00 = 3.00
             ]
         }
         response = client.post("/api/purchases", json=payload)
         assert response.status_code == 201
         data = response.json()
-        # Total should be 3.00 + 6.00 + 3.00 = 12.00
-        assert data["total_amount"] == "12.00"
+        # Total should be 1.50 + 2.00 + 3.00 = 6.50
+        assert data["total_amount"] == "6.50"
 
     def test_purchase_subtotal_calculation(self, client, sample_supermarket, sample_customer, sample_products):
         """Test that purchase item subtotals are calculated correctly."""
@@ -230,12 +324,12 @@ class TestDataIntegrity:
             "supermarket_id": sample_supermarket.id,
             "customer_id": sample_customer.id,
             "items": [
-                {"product_id": sample_products[0].id, "quantity": 5},  # 5 * 1.50 = 7.50
+                {"product_id": sample_products[0].id, "quantity": 1},  # 1 * 1.50 = 1.50
             ]
         }
         response = client.post("/api/purchases", json=payload)
         assert response.status_code == 201
         data = response.json()
-        assert data["items"][0]["subtotal"] == "7.50"
+        assert data["items"][0]["subtotal"] == "1.50"
         assert data["items"][0]["unit_price"] == "1.50"
 

@@ -177,7 +177,7 @@ class TestPurchaseServiceCreate:
             supermarket_id=sample_supermarket.id,
             customer_id=sample_customer.id,
             items=[
-                PurchaseItemCreate(product_id=sample_products[0].id, quantity=2),
+                PurchaseItemCreate(product_id=sample_products[0].id, quantity=1),
                 PurchaseItemCreate(product_id=sample_products[1].id, quantity=1),
             ]
         )
@@ -187,8 +187,8 @@ class TestPurchaseServiceCreate:
         assert response.supermarket_id == sample_supermarket.id
         assert response.customer_id == sample_customer.id
         assert len(response.items) == 2
-        # Total: 2*1.50 + 1*2.00 = 5.00
-        assert response.total_amount == Decimal("5.00")
+        # Total: 1*1.50 + 1*2.00 = 3.50
+        assert response.total_amount == Decimal("3.50")
 
     def test_create_purchase_with_timestamp(self, db_session, sample_supermarket, sample_customer, sample_products):
         """Test creating a purchase with custom timestamp."""
@@ -216,15 +216,15 @@ class TestPurchaseServiceCreate:
             supermarket_id=sample_supermarket.id,
             customer_id=sample_customer.id,
             items=[
-                PurchaseItemCreate(product_id=sample_products[0].id, quantity=3),  # 3 * 1.50 = 4.50
+                PurchaseItemCreate(product_id=sample_products[0].id, quantity=1),  # 1 * 1.50 = 1.50
             ]
         )
 
         response = service.create_purchase(purchase_in)
 
         assert response.items[0].unit_price == Decimal("1.50")
-        assert response.items[0].subtotal == Decimal("4.50")
-        assert response.total_amount == Decimal("4.50")
+        assert response.items[0].subtotal == Decimal("1.50")
+        assert response.total_amount == Decimal("1.50")
 
     def test_create_purchase_invalid_supermarket(self, db_session, sample_customer, sample_products):
         """Test creating purchase with non-existent supermarket."""
@@ -304,6 +304,101 @@ class TestPurchaseServiceCreate:
             service.create_purchase(purchase_in)
 
         assert "Products not found" in str(exc_info.value)
+
+
+class TestPurchaseServiceQuantityValidation:
+    """Test suite for purchase item quantity validation."""
+
+    def test_quantity_one_accepted(self, db_session, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity of 1 is accepted and purchase is created."""
+        service = PurchaseService(db_session)
+        purchase_in = PurchaseCreate(
+            supermarket_id=sample_supermarket.id,
+            customer_id=sample_customer.id,
+            items=[
+                PurchaseItemCreate(product_id=sample_products[0].id, quantity=1),
+            ]
+        )
+
+        response = service.create_purchase(purchase_in)
+
+        assert response.id is not None
+        assert len(response.items) == 1
+        assert response.items[0].quantity == 1
+
+    def test_quantity_zero_rejected_by_schema(self, db_session, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity of 0 is rejected by the schema."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
+            PurchaseCreate(
+                supermarket_id=sample_supermarket.id,
+                customer_id=sample_customer.id,
+                items=[
+                    PurchaseItemCreate(product_id=sample_products[0].id, quantity=0),
+                ]
+            )
+
+    def test_quantity_two_rejected_by_schema(self, db_session, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity of 2 is rejected by the schema."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
+            PurchaseCreate(
+                supermarket_id=sample_supermarket.id,
+                customer_id=sample_customer.id,
+                items=[
+                    PurchaseItemCreate(product_id=sample_products[0].id, quantity=2),
+                ]
+            )
+
+    def test_quantity_negative_rejected_by_schema(self, db_session, sample_supermarket, sample_customer, sample_products):
+        """Test that negative quantity is rejected by the schema."""
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
+            PurchaseCreate(
+                supermarket_id=sample_supermarket.id,
+                customer_id=sample_customer.id,
+                items=[
+                    PurchaseItemCreate(product_id=sample_products[0].id, quantity=-1),
+                ]
+            )
+
+    def test_multiple_products_each_quantity_one(self, db_session, sample_supermarket, sample_customer, sample_products):
+        """Test purchase with multiple products each having quantity 1."""
+        service = PurchaseService(db_session)
+        purchase_in = PurchaseCreate(
+            supermarket_id=sample_supermarket.id,
+            customer_id=sample_customer.id,
+            items=[
+                PurchaseItemCreate(product_id=sample_products[0].id, quantity=1),
+                PurchaseItemCreate(product_id=sample_products[1].id, quantity=1),
+                PurchaseItemCreate(product_id=sample_products[2].id, quantity=1),
+            ]
+        )
+
+        response = service.create_purchase(purchase_in)
+
+        assert len(response.items) == 3
+        for item in response.items:
+            assert item.quantity == 1
+        # Total: 1.50 + 2.00 + 3.00 = 6.50
+        assert response.total_amount == Decimal("6.50")
+
+    def test_quantity_defaults_to_one(self, db_session, sample_supermarket, sample_customer, sample_products):
+        """Test that quantity defaults to 1 when not explicitly provided."""
+        service = PurchaseService(db_session)
+        # Create item without explicit quantity
+        item = PurchaseItemCreate(product_id=sample_products[0].id)
+        assert item.quantity == 1  # Verify default
+
+        purchase_in = PurchaseCreate(
+            supermarket_id=sample_supermarket.id,
+            customer_id=sample_customer.id,
+            items=[item]
+        )
+
+        response = service.create_purchase(purchase_in)
+
+        assert response.items[0].quantity == 1
 
 
 class TestPurchaseServiceDelete:

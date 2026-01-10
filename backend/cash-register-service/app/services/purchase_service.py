@@ -305,12 +305,13 @@ class PurchaseService:
         - Totals are calculated automatically from item prices
         - Timestamp defaults to current UTC time if not provided
         - Transaction is atomic; either all or nothing is created
+        - Each item can only have a quantity of 1 (one unit per product)
 
         Examples
         --------
         >>> from app.schemas import PurchaseCreate, PurchaseItemCreate
         >>> items = [
-        ...     PurchaseItemCreate(product_id=1, quantity=2),
+        ...     PurchaseItemCreate(product_id=1, quantity=1),
         ...     PurchaseItemCreate(product_id=5, quantity=1)
         ... ]
         >>> purchase_data = PurchaseCreate(

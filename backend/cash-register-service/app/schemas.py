@@ -120,9 +120,12 @@ class PurchaseItemBase(BaseModel):
 
 
 class PurchaseItemCreate(BaseModel):
-    """Schema for creating a purchase item."""
+    """Schema for creating a purchase item.
+
+    Note: quantity is fixed at 1 - each product can only be purchased once per transaction.
+    """
     product_id: int
-    quantity: int = Field(1, ge=1)
+    quantity: int = Field(1, ge=1, le=1)
 
 
 class PurchaseItemResponse(PurchaseItemBase):

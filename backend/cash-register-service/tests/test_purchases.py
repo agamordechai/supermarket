@@ -58,7 +58,7 @@ class TestPurchasesAPI:
             "supermarket_id": sample_supermarket.id,
             "customer_id": sample_customer.id,
             "items": [
-                {"product_id": sample_products[0].id, "quantity": 2},
+                {"product_id": sample_products[0].id, "quantity": 1},
                 {"product_id": sample_products[1].id, "quantity": 1},
             ]
         }
@@ -68,8 +68,8 @@ class TestPurchasesAPI:
         assert data["supermarket_id"] == sample_supermarket.id
         assert data["customer_id"] == sample_customer.id
         assert len(data["items"]) == 2
-        # Total should be 2*1.50 + 1*2.00 = 5.00
-        assert data["total_amount"] == "5.00"
+        # Total should be 1*1.50 + 1*2.00 = 3.50
+        assert data["total_amount"] == "3.50"
 
     def test_create_purchase_with_timestamp(self, client, sample_supermarket, sample_customer, sample_products):
         """Test creating a purchase with custom timestamp."""

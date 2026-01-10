@@ -6,12 +6,15 @@
  *
  * Features:
  * - Product catalog with grid view and click-to-add functionality
- * - Shopping cart with quantity management and item removal
+ * - Shopping cart with item removal (one unit per product)
  * - Customer selection (existing or new customer)
  * - Store/supermarket selection
  * - Real-time total calculation
  * - Receipt display after successful checkout
  * - Error handling and retry functionality
+ *
+ * Note: Each product can only be added once to the cart (quantity is always 1).
+ * Customers can purchase one of each available product but not multiple units of the same product.
  *
  * State Management:
  * - Data State: supermarkets, products, customers (loaded from backend)
@@ -202,32 +205,14 @@ function CashRegister() {
   };
 
   /**
-   * Update quantity of cart item
-   * Does not allow quantities less than 1
-   *
-   * @function
-   * @param {number} productId - ID of product to update
-   * @param {number} quantity - New quantity
-   * @returns {void}
-   */
-  const updateQuantity = (productId, quantity) => {
-    if (quantity < 1) return;
-    setCart(prevCart =>
-      prevCart.map(item =>
-        item.product_id === productId ? { ...item, quantity } : item
-      )
-    );
-  };
-
-  /**
    * Calculate total cart value
-   * Sums unit_price * quantity for all items
+   * Sums unit_price for all items (each item has quantity 1)
    *
    * @function
    * @returns {number} Total cart value
    */
   const calculateTotal = () => {
-    return cart.reduce((sum, item) => sum + (item.unit_price * item.quantity), 0);
+    return cart.reduce((sum, item) => sum + item.unit_price, 0);
   };
 
   /**
@@ -467,13 +452,7 @@ function CashRegister() {
                         <span className="item-price">${item.unit_price.toFixed(2)}</span>
                       </div>
                       <div className="item-controls">
-                        <button onClick={() => updateQuantity(item.product_id, item.quantity - 1)}>-</button>
-                        <span className="quantity">{item.quantity}</span>
-                        <button onClick={() => updateQuantity(item.product_id, item.quantity + 1)}>+</button>
                         <button className="remove-btn" onClick={() => removeFromCart(item.product_id)}>🗑️</button>
-                      </div>
-                      <div className="item-subtotal">
-                        ${(item.unit_price * item.quantity).toFixed(2)}
                       </div>
                     </div>
                   ))}
