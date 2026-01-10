@@ -62,18 +62,31 @@ services:
       - supermarket-network
     restart: unless-stopped
 
-  frontend:
+  frontend-cash-register:
     build:
-      context: ./frontend
+      context: ./frontend-cash-register
       dockerfile: Dockerfile
       args:
         VITE_CASH_REGISTER_SERVICE_URL: http://localhost:8001
-        VITE_ANALYTICS_SERVICE_URL: http://localhost:8002
-    container_name: supermarket-frontend
+    container_name: cash-register-frontend
     ports:
-      - "3000:80"
+      - "3001:80"
     depends_on:
       - cash-register-service
+    networks:
+      - supermarket-network
+    restart: unless-stopped
+
+  frontend-analytics:
+    build:
+      context: ./frontend-analytics
+      dockerfile: Dockerfile
+      args:
+        VITE_ANALYTICS_SERVICE_URL: http://localhost:8002
+    container_name: analytics-frontend
+    ports:
+      - "3002:80"
+    depends_on:
       - analytics-service
     networks:
       - supermarket-network
