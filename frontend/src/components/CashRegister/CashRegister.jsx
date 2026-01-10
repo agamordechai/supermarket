@@ -470,7 +470,7 @@ function CashRegister() {
           <button
             className="checkout-btn"
             onClick={handleCheckout}
-            disabled={submitting || cart.length === 0 || (isNewCustomer && (!newCustomerData.first_name.trim() || !newCustomerData.last_name.trim())) || (!isNewCustomer && !selectedCustomer)}
+            disabled={submitting || cart.length === 0 || !selectedSupermarket || (isNewCustomer && (!newCustomerData.first_name.trim() || !newCustomerData.last_name.trim())) || (!isNewCustomer && !selectedCustomer)}
           >
             {submitting ? 'Processing...' : `Complete Purchase ($${calculateTotal().toFixed(2)})`}
           </button>
